@@ -1,0 +1,3013 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>أنا وانت — دردشة، ذكاء اصطناعي، ألعاب، وخريطة الصحاب</title>
+  <link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0b101b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="أنا وانت">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      height: 100dvh;
+      width: 100%;
+      background-color: #0b101b;
+      color: #f1f5f9;
+      font-family: 'Segoe UI', Tahoma, Arial, system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Iridescent AI ring animation (Meta AI inspired) */
+    @keyframes spinRing {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .ai-ring {
+      position: relative;
+      border-radius: 9999px;
+      background: conic-gradient(from 0deg, #0082fb, #8b5cf6, #ec4899, #06b6d4, #0082fb);
+      padding: 2.5px;
+    }
+    .ai-ring-spin::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: conic-gradient(from 0deg, #0082fb, #8b5cf6, #ec4899, #06b6d4, #0082fb);
+      animation: spinRing 4s linear infinite;
+      z-index: 0;
+    }
+    .ai-ring > * { position: relative; z-index: 1; }
+
+    /* Call pulse rings */
+    @keyframes callPulse {
+      0% { transform: scale(1); opacity: 0.65; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+    .call-pulse::before, .call-pulse::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      border: 2px solid #10b981;
+      animation: callPulse 2s ease-out infinite;
+    }
+    .call-pulse::after { animation-delay: 1s; }
+
+    /* Typing dots */
+    @keyframes dotBounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+    .typing-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: #94a3b8;
+      animation: dotBounce 1.2s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+    /* Subtle message fade-in */
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .msg-anim { animation: msgIn 0.18s ease-out; }
+
+    /* Scrollbars */
+    .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.22); border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.4); }
+
+    /* Leaflet dark popup polish */
+    .leaflet-container { background: #101726; font-family: inherit; }
+    .leaflet-popup-content-wrapper {
+      background: #131b2e !important;
+      color: #f1f5f9 !important;
+      border: 1px solid rgba(148,163,184,0.18);
+      border-radius: 14px !important;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45) !important;
+    }
+    .leaflet-popup-tip { background: #131b2e !important; }
+    .leaflet-popup-content { margin: 12px 14px !important; }
+    .leaflet-control-zoom a {
+      background: #131b2e !important;
+      color: #e2e8f0 !important;
+      border-color: rgba(148,163,184,0.2) !important;
+    }
+    .leaflet-control-zoom a:hover { background: #1e293b !important; }
+
+    .friend-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 2.5px solid #0b101b;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+      font-weight: 700;
+      font-size: 16px;
+      position: relative;
+      transition: transform 0.2s ease;
+    }
+    .friend-marker:hover { transform: scale(1.12); }
+    .friend-marker-dot {
+      position: absolute;
+      bottom: -2px;
+      right: -2px;
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      background: #10b981;
+      border: 2px solid #0b101b;
+    }
+
+    /* Memory game card */
+    .mem-card {
+      aspect-ratio: 1;
+      transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+    .mem-card:active { transform: scale(0.95); }
+
+    /* Message hover delete reveal */
+    .msg-row:hover .msg-del-btn,
+    .msg-row.selected .msg-del-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    :root {
+      --bg-main: #0b101b;
+      --bg-surface: #111827;
+      --bg-card: #1e293b;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-2: #8b5cf6;
+      --bubble-me: #2563eb;
+      --bubble-them: #1e293b;
+      --border-col: rgba(148,163,184,0.16);
+    }
+
+    body {
+      background-color: var(--bg-main) !important;
+      color: var(--text-main) !important;
+    }
+    .theme-main { background-color: var(--bg-main) !important; color: var(--text-main) !important; }
+    .theme-surface { background-color: var(--bg-surface) !important; color: var(--text-main) !important; border-color: var(--border-col) !important; }
+    .theme-border { border-color: var(--border-col) !important; }
+    .theme-accent-bg { background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important; color: #fff !important; }
+    .theme-accent-text { color: var(--accent) !important; }
+    .theme-bubble-me { background: linear-gradient(135deg, var(--bubble-me), var(--accent-2)) !important; color: #ffffff !important; }
+    .theme-bubble-them { background-color: var(--bubble-them) !important; color: var(--text-main) !important; }
+    .theme-card { background-color: var(--bg-surface) !important; border-color: var(--border-col) !important; color: var(--text-main) !important; }
+    .theme-input { background-color: var(--bg-main) !important; border-color: var(--border-col) !important; color: var(--text-main) !important; }
+
+    /* Apply variables to key layout containers */
+    #sidebar, #chatHeader, #messageForm, #mobileNav,
+    #view-map > header, #mapFriendsStrip, #view-games > header {
+      background-color: var(--bg-surface) !important;
+      border-color: var(--border-col) !important;
+      color: var(--text-main) !important;
+    }
+    #mainArea, #messagesContainer, #view-games {
+      background-color: var(--bg-main) !important;
+      color: var(--text-main) !important;
+    }
+    #messageInput, #searchInput, #guessInput {
+      background-color: var(--bg-main) !important;
+      border-color: var(--border-col) !important;
+      color: var(--text-main) !important;
+    }
+  </style>
+</head>
+<body class="h-full w-full bg-[#0b101b] text-slate-100 select-none">
+
+  <div id="app" class="flex flex-col md:flex-row h-full w-full overflow-hidden">
+
+    <!-- SIDEBAR (Desktop right side / Mobile chats list) -->
+    <aside id="sidebar" class="w-full md:w-[320px] lg:w-[350px] shrink-0 bg-[#111827] border-l border-slate-800/80 flex flex-col h-full pb-[60px] md:pb-0">
+      <!-- Brand Header -->
+      <div class="px-4 py-3.5 flex items-center justify-between border-b border-slate-800/70 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="ai-ring ai-ring-spin w-9 h-9 flex items-center justify-center shrink-0">
+            <div class="w-full h-full rounded-full bg-[#111827] flex items-center justify-center text-sm font-black bg-gradient-to-br from-sky-400 via-violet-400 to-pink-400 bg-clip-text text-transparent">
+              أ
+            </div>
+          </div>
+          <div>
+            <h1 class="text-base font-bold tracking-tight leading-none">أنا وانت</h1>
+            <p class="text-[11px] text-slate-400 mt-1">دردشة • ذكاء • ألعاب • خريطة</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="openAddFriendBtn" title="إضافة صديق" class="p-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/30 transition">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+          </button>
+          <button id="openThemeBtn" title="التحكم في الألوان" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-violet-300 transition">
+            <i data-lucide="palette" class="w-4 h-4"></i>
+          </button>
+          <button id="muteToggleBtn" title="تشغيل/كتم الصوت" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 transition">
+            <i data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+          <button id="logoutBtn" title="تسجيل الخروج" class="p-2 rounded-xl bg-slate-800/80 hover:bg-rose-600/30 text-slate-300 hover:text-rose-300 transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Desktop Section Tabs -->
+      <div class="px-3 pt-3 pb-2 shrink-0 hidden md:grid grid-cols-3 gap-1.5">
+        <button data-tab="chats" class="tab-btn flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition bg-blue-600/20 text-blue-400 border border-blue-500/30">
+          <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+          <span>المحادثات</span>
+        </button>
+        <button data-tab="map" class="tab-btn flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition text-slate-400 hover:bg-slate-800/70 border border-transparent">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+          <span>الخريطة</span>
+        </button>
+        <button data-tab="games" class="tab-btn flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition text-slate-400 hover:bg-slate-800/70 border border-transparent">
+          <i data-lucide="gamepad-2" class="w-3.5 h-3.5"></i>
+          <span>الألعاب</span>
+        </button>
+      </div>
+
+      <!-- Search -->
+      <div class="px-3 py-2 shrink-0">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="searchInput" type="text" placeholder="دوّر على صاحب أو Mate AI..."
+            class="w-full bg-slate-900/90 border border-slate-800 rounded-xl pr-9 pl-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500/60 transition" />
+        </div>
+      </div>
+
+      <!-- Logged-in Email Badge -->
+      <div id="userBadge" class="hidden px-3 pb-2 shrink-0">
+        <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-[11px]">
+          <div class="min-w-0 truncate">
+            <span id="userDisplayName" class="font-bold text-slate-200">مستخدم</span>
+            <span class="text-slate-500 mx-1">•</span>
+            <span id="userDisplayEmail" class="text-slate-400"></span>
+          </div>
+          <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+        </div>
+      </div>
+
+      <!-- Chat List -->
+      <div id="chatList" class="flex-1 overflow-y-auto custom-scroll px-2 pb-3 space-y-1"></div>
+
+      <!-- Subtle Privacy Hint -->
+      <div class="px-4 py-2.5 border-t border-slate-800/60 text-[11px] text-slate-500 flex items-center gap-2 shrink-0">
+        <i data-lucide="eye-off" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+        <span>المسح هنا بصمت تماماً — مفيش «تم حذف هذه الرسالة»</span>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main id="mainArea" class="flex-1 hidden md:flex flex-col h-full min-w-0 bg-[#0b101b] relative overflow-hidden">
+
+      <!-- VIEW: CHATS -->
+      <section id="view-chats" class="flex flex-col h-full w-full">
+        <!-- Active Chat Header -->
+        <header id="chatHeader" class="px-3 sm:px-4 py-2.5 bg-[#111827]/95 backdrop-blur border-b border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button id="backToListBtn" class="md:hidden p-2 -mr-1 rounded-xl hover:bg-slate-800 text-slate-300">
+              <i data-lucide="chevron-right" class="w-5 h-5"></i>
+            </button>
+            <div id="activeAvatarWrap" class="shrink-0"></div>
+            <div class="min-w-0">
+              <h2 id="activeChatName" class="text-sm font-bold truncate">Mate AI</h2>
+              <p id="activeChatStatus" class="text-[11px] text-emerald-400 truncate">متصل الآن</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="headerAiKeyBtn" title="ربط بمفتاح Gemini API حقيقي" class="hidden px-2.5 py-1.5 rounded-xl bg-violet-600/20 hover:bg-violet-600/35 text-violet-300 border border-violet-500/30 text-[11px] font-bold transition flex items-center gap-1">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Gemini</span>
+            </button>
+            <button id="headerLocationBtn" title="مكانه على الخريطة" class="hidden p-2 rounded-xl bg-slate-800/70 hover:bg-slate-700 text-sky-400 transition">
+              <i data-lucide="map-pin" class="w-4 h-4"></i>
+            </button>
+            <button id="headerVoiceCallBtn" title="مكالمة صوتية" class="p-2 rounded-xl bg-slate-800/70 hover:bg-emerald-600/20 text-emerald-400 transition">
+              <i data-lucide="phone" class="w-4 h-4"></i>
+            </button>
+            <button id="headerVideoCallBtn" title="مكالمة فيديو" class="p-2 rounded-xl bg-slate-800/70 hover:bg-blue-600/20 text-blue-400 transition">
+              <i data-lucide="video" class="w-4 h-4"></i>
+            </button>
+            <button id="headerClearChatBtn" title="مسح المحادثة بصمت" class="p-2 rounded-xl bg-slate-800/70 hover:bg-rose-600/20 text-rose-400 transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </header>
+
+        <!-- Messages Feed -->
+        <div id="messagesContainer" class="flex-1 overflow-y-auto custom-scroll px-3 sm:px-5 py-4 space-y-2.5 select-text"></div>
+
+        <!-- Typing Indicator -->
+        <div id="typingBar" class="hidden px-4 py-1.5 text-xs text-slate-400 flex items-center gap-2 shrink-0">
+          <span id="typingWho">يكتب الآن</span>
+          <span class="inline-flex items-center gap-1">
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+          </span>
+        </div>
+
+        <!-- Quick Prompts for AI -->
+        <div id="aiChips" class="px-3 sm:px-4 pt-2 flex items-center gap-1.5 overflow-x-auto custom-scroll shrink-0"></div>
+
+        <!-- Composer -->
+        <form id="messageForm" class="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#111827]/95 border-t border-slate-800/80 flex items-center gap-2 shrink-0 z-20">
+          <button type="button" id="mentionAiBtn" title="اسأل Mate AI جوه الشات"
+            class="w-9 h-9 rounded-full shrink-0 flex items-center justify-center bg-gradient-to-br from-blue-500/20 via-violet-500/20 to-pink-500/20 border border-violet-500/40 text-violet-300 hover:scale-105 transition text-xs font-bold">
+            @AI
+          </button>
+          <input id="messageInput" type="text" autocomplete="off"
+            placeholder="اكتب رسالة... (اضغط @AI عشان الذكاء يرد جوه الشات)"
+            class="flex-1 bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500/70 transition min-w-0" />
+          <button type="submit" title="إرسال"
+            class="w-10 h-10 rounded-full shrink-0 theme-accent-bg flex items-center justify-center shadow-lg active:scale-95 transition hover:opacity-95">
+            <i data-lucide="send" class="w-4 h-4 rotate-180"></i>
+          </button>
+        </form>
+      </section>
+
+      <!-- VIEW: MAP -->
+      <section id="view-map" class="hidden flex-col h-full w-full pb-[60px] md:pb-0">
+        <header class="px-4 py-3 bg-[#111827]/95 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div>
+            <h2 class="text-sm font-bold flex items-center gap-2">
+              <i data-lucide="map-pin" class="w-4 h-4 text-sky-400"></i>
+              <span>خريطة الصحاب</span>
+            </h2>
+            <p class="text-[11px] text-slate-400">اعرف صحابك فين حول العالم (مواقع تجريبية تفاعلية)</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="mapWorldResetBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 transition flex items-center gap-1.5"><i data-lucide="globe" class="w-3.5 h-3.5"></i><span>العالم كله</span></button>
+            <button id="mapLayerToggleBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              <span>قمر صناعي</span>
+            </button>
+            <button id="mapRefreshBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 transition flex items-center gap-1.5">
+              <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+              <span>تحديث الأماكن</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="flex-1 relative min-h-[380px]">
+          <div id="friendsMap" class="w-full h-full min-h-[380px]"></div>
+        </div>
+
+        <!-- Bottom Friends Quick Strip -->
+        <div id="mapFriendsStrip" class="p-3 bg-[#111827]/95 border-t border-slate-800/80 flex items-center gap-2 overflow-x-auto custom-scroll shrink-0"></div>
+      </section>
+
+      <!-- VIEW: GAMES -->
+      <section id="view-games" class="hidden flex-col h-full w-full overflow-y-auto custom-scroll pb-[70px] md:pb-0">
+        <header class="px-4 py-3 bg-[#111827]/95 border-b border-slate-800/80 flex items-center justify-between gap-2 shrink-0 sticky top-0 z-10">
+          <div>
+            <h2 class="text-sm font-bold flex items-center gap-2">
+              <i data-lucide="gamepad-2" class="w-4 h-4 text-violet-400"></i>
+              <span>ألعاب سريعة</span>
+            </h2>
+            <p class="text-[11px] text-slate-400">العب وإنت بتدردش من غير ما تخرج من البرنامج</p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button data-game="ttt" class="game-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-600 text-white transition">إكس أو</button>
+            <button data-game="rps" class="game-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">حجر ورقة مقص</button>
+            <button data-game="memory" class="game-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">الذاكرة</button>
+            <button data-game="guess" class="game-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">خمّن الرقم</button>
+          </div>
+        </header>
+
+        <div class="flex-1 p-4 sm:p-6 flex items-start justify-center">
+          <div class="w-full max-w-md bg-[#111827] border border-slate-800 rounded-3xl p-5 shadow-2xl">
+
+            <!-- GAME 1: Tic-Tac-Toe -->
+            <div id="game-ttt" class="space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-base">إكس أو (ضد Mate AI)</h3>
+                  <p id="tttStatus" class="text-xs text-slate-400 mt-0.5">دورك: X</p>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                  <span class="px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-300 font-bold">أنت: <span id="tttScoreX">0</span></span>
+                  <span class="px-2.5 py-1 rounded-lg bg-pink-500/15 text-pink-300 font-bold">AI: <span id="tttScoreO">0</span></span>
+                </div>
+              </div>
+              <div id="tttBoard" class="grid grid-cols-3 gap-2.5"></div>
+              <div class="flex items-center gap-2">
+                <button id="tttResetBtn" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold transition">جولة جديدة</button>
+                <button id="tttModeBtn" class="px-3.5 py-2.5 rounded-xl bg-violet-600/20 text-violet-300 border border-violet-500/30 text-xs font-semibold transition">الوضع: ضد AI</button>
+              </div>
+            </div>
+
+            <!-- GAME 2: Rock Paper Scissors -->
+            <div id="game-rps" class="hidden space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-base">حجر ورقة مقص</h3>
+                  <p id="rpsStatus" class="text-xs text-slate-400 mt-0.5">اختار حركتك</p>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                  <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold">أنت: <span id="rpsScoreMe">0</span></span>
+                  <span class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 font-bold">AI: <span id="rpsScoreAi">0</span></span>
+                </div>
+              </div>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex items-center justify-around">
+                <div class="text-center">
+                  <div id="rpsMeEmoji" class="text-4xl h-12 flex items-center justify-center">❔</div>
+                  <p class="text-[11px] text-slate-400 mt-1">أنت</p>
+                </div>
+                <div class="text-xs font-black text-slate-500">VS</div>
+                <div class="text-center">
+                  <div id="rpsAiEmoji" class="text-4xl h-12 flex items-center justify-center">❔</div>
+                  <p class="text-[11px] text-slate-400 mt-1">Mate AI</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2.5">
+                <button data-rps="rock" class="rps-choice py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 transition flex flex-col items-center gap-1">
+                  <span class="text-2xl">✊</span><span class="text-xs font-semibold">حجر</span>
+                </button>
+                <button data-rps="paper" class="rps-choice py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 transition flex flex-col items-center gap-1">
+                  <span class="text-2xl">✋</span><span class="text-xs font-semibold">ورقة</span>
+                </button>
+                <button data-rps="scissors" class="rps-choice py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 transition flex flex-col items-center gap-1">
+                  <span class="text-2xl">✌️</span><span class="text-xs font-semibold">مقص</span>
+                </button>
+              </div>
+              <button id="rpsResetBtn" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold transition">تصفير النتيجة</button>
+            </div>
+
+            <!-- GAME 3: Memory Match -->
+            <div id="game-memory" class="hidden space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-base">لعبة الذاكرة</h3>
+                  <p id="memStatus" class="text-xs text-slate-400 mt-0.5">طلّع كل الأزواج المتشابهة</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 text-xs font-bold">حركات: <span id="memMoves">0</span></span>
+              </div>
+              <div id="memGrid" class="grid grid-cols-4 gap-2"></div>
+              <button id="memResetBtn" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold transition">إعادة الترتيب</button>
+            </div>
+
+            <!-- GAME 4: Guess the Number -->
+            <div id="game-guess" class="hidden space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-base">خمّن الرقم (1 - 50)</h3>
+                  <p id="guessStatus" class="text-xs text-slate-400 mt-0.5">اخترت رقم سري، جرب تخمّنه!</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 text-xs font-bold">محاولات: <span id="guessTries">0</span></span>
+              </div>
+              <div class="flex gap-2">
+                <input id="guessInput" type="number" min="1" max="50" placeholder="اكتب رقم..."
+                  class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-center font-bold focus:outline-none focus:border-blue-500" />
+                <button id="guessSubmitBtn" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">جرّب</button>
+              </div>
+              <div id="guessHintBox" class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 text-center text-xs text-slate-300 min-h-[44px] flex items-center justify-center">
+                مستني أول محاولة...
+              </div>
+              <button id="guessResetBtn" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold transition">رقم جديد</button>
+            </div>
+
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav id="mobileNav" class="md:hidden fixed bottom-0 inset-x-0 bg-[#111827]/98 backdrop-blur border-t border-slate-800 grid grid-cols-3 py-1.5 z-30">
+    <button data-tab="chats" class="tab-btn flex flex-col items-center gap-0.5 py-1 text-blue-400">
+      <i data-lucide="message-circle" class="w-5 h-5"></i>
+      <span class="text-[10px] font-semibold">المحادثات</span>
+    </button>
+    <button data-tab="map" class="tab-btn flex flex-col items-center gap-0.5 py-1 text-slate-400">
+      <i data-lucide="map-pin" class="w-5 h-5"></i>
+      <span class="text-[10px] font-semibold">الخريطة</span>
+    </button>
+    <button data-tab="games" class="tab-btn flex flex-col items-center gap-0.5 py-1 text-slate-400">
+      <i data-lucide="gamepad-2" class="w-5 h-5"></i>
+      <span class="text-[10px] font-semibold">الألعاب</span>
+    </button>
+  </nav>
+
+  <!-- VOICE / VIDEO CALL OVERLAY -->
+  <div id="callModal" class="hidden fixed inset-0 z-50 bg-[#070b14]/96 backdrop-blur-xl flex flex-col items-center justify-between p-6 text-white">
+    <div class="text-center mt-2">
+      <span id="callTypeBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700/70 text-[11px] text-slate-300">
+        <i data-lucide="phone" class="w-3 h-3"></i>
+        <span>مكالمة صوتية</span>
+      </span>
+      <h3 id="callPeerName" class="text-xl font-bold mt-3">أحمد</h3>
+      <p id="callStatusText" class="text-sm text-emerald-400 mt-1">جاري الاتصال...</p>
+      <p id="callTimer" class="text-xs text-slate-400 mt-1 font-mono">00:00</p>
+    </div>
+
+    <!-- Center stage (Avatar for voice, Video stage for video) -->
+    <div class="flex-1 flex items-center justify-center w-full max-w-2xl my-4 relative">
+      <!-- Voice Stage -->
+      <div id="voiceStage" class="flex flex-col items-center justify-center">
+        <div class="relative call-pulse">
+          <div id="callAvatar" class="w-32 h-32 rounded-full bg-gradient-to-br from-blue-600 to-violet-600 flex items-center justify-center text-5xl font-bold shadow-2xl border-4 border-slate-900">
+            أ
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 mt-8">الصوت مشفر ومباشر</p>
+      </div>
+
+      <!-- Video Stage -->
+      <div id="videoStage" class="hidden w-full h-[320px] sm:h-[400px] rounded-3xl bg-gradient-to-br from-slate-900 via-[#131e38] to-slate-900 border border-slate-800 relative overflow-hidden flex items-center justify-center shadow-2xl">
+        <div class="flex flex-col items-center">
+          <div id="videoPeerAvatar" class="w-24 h-24 rounded-full bg-gradient-to-br from-blue-600 to-violet-600 flex items-center justify-center text-4xl font-bold shadow-xl mb-3">أ</div>
+          <p id="videoPeerLabel" class="text-xs text-slate-300 bg-black/40 px-3 py-1 rounded-full">كاميرا الطرف التاني (محاكاة)</p>
+        </div>
+
+        <!-- Local camera PiP -->
+        <div class="absolute bottom-3 left-3 w-28 h-36 sm:w-32 sm:h-44 rounded-2xl bg-slate-800 border-2 border-slate-700 overflow-hidden shadow-xl flex items-center justify-center">
+          <video id="localVideo" autoplay muted playsinline class="w-full h-full object-cover hidden"></video>
+          <div id="localVideoFallback" class="text-center p-2">
+            <div class="text-2xl mb-1">😊</div>
+            <p class="text-[10px] text-slate-300 leading-tight">كاميرتك</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Call Controls -->
+    <div class="flex items-center gap-4 mb-2">
+      <button id="callMuteBtn" title="كتم المايك" class="w-14 h-14 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition">
+        <i data-lucide="mic" class="w-5 h-5"></i>
+      </button>
+      <button id="callCamBtn" title="تشغيل/إغلاق الكاميرا" class="hidden w-14 h-14 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition">
+        <i data-lucide="video" class="w-5 h-5"></i>
+      </button>
+      <button id="callSpeakerBtn" title="مكبر الصوت" class="w-14 h-14 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition">
+        <i data-lucide="volume-2" class="w-5 h-5"></i>
+      </button>
+      <button id="callEndBtn" title="إنهاء المكالمة" class="w-16 h-14 rounded-full bg-rose-600 hover:bg-rose-500 flex items-center justify-center shadow-lg shadow-rose-900/40 transition">
+        <i data-lucide="phone-off" class="w-5 h-5"></i>
+      </button>
+    </div>
+  </div>
+
+
+  <!-- GOOGLE / ICLOUD AUTH OVERLAY -->
+  <div id="authModal" class="fixed inset-0 z-[70] bg-[#070b14]/95 backdrop-blur-xl flex items-center justify-center p-4">
+    <div class="w-full max-w-sm theme-card border border-slate-700/70 rounded-3xl p-6 shadow-2xl">
+      <div class="flex flex-col items-center text-center mb-5">
+        <div class="ai-ring ai-ring-spin w-14 h-14 flex items-center justify-center mb-3">
+          <div class="w-full h-full rounded-full bg-[#111827] flex items-center justify-center text-xl font-black bg-gradient-to-br from-sky-400 via-violet-400 to-pink-400 bg-clip-text text-transparent">أ</div>
+        </div>
+        <h2 class="text-xl font-bold">أنا وانت</h2>
+        <p class="text-xs text-slate-400 mt-1">الدخول بحساب Google أو iCloud فقط</p>
+      </div>
+
+      <!-- Provider Buttons -->
+      <div class="space-y-2.5 mb-4">
+        <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm flex items-center justify-center gap-2.5 shadow transition">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.7h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.84z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.27v3.11A12 12 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.3a7.2 7.2 0 0 1 0-4.6V6.59H1.27a12 12 0 0 0 0 10.82l4.01-3.11z"/>
+            <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.59l4.01 3.11C6.23 6.86 8.88 4.75 12 4.75z"/>
+          </svg>
+          <span>المتابعة بحساب Google</span>
+        </button>
+
+        <button id="icloudSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-black text-white border border-slate-700 font-bold text-sm flex items-center justify-center gap-2.5 shadow transition">
+          <svg class="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.32c.68-.82 1.14-1.97 1.01-3.12-.98.04-2.17.65-2.87 1.47-.62.72-1.17 1.89-1.02 3.01 1.09.08 2.2-.55 2.88-1.36z"/>
+          </svg>
+          <span>المتابعة بحساب iCloud</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-1.5 mb-3">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i>
+        <span>هتسجّل دخول <strong>مرة واحدة بس</strong> والتطبيق هيفتكرك تلقائي كل مرة</span>
+      </div>
+
+      <!-- Honest OAuth notice -->
+      <div class="text-[11px] leading-relaxed text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2 mb-4">
+        ملاحظة مهمة: الربط الحقيقي مع Google/iCloud محتاج مفاتيح OAuth رسمية ودومين مستضاف. في النسخة التجريبية دي بنقبل فقط إيميلات <strong>@gmail.com</strong> أو <strong>@icloud.com</strong> مع خطوة رمز تحقق.
+      </div>
+
+      <!-- Step 1: Strict Google/iCloud Email -->
+      <form id="authForm" class="space-y-3">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">اسمك الظاهر</label>
+          <input id="authNameInput" type="text" required placeholder="مثال: أحمد علي"
+            class="w-full theme-input border border-slate-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label id="authEmailLabel" class="block text-[11px] text-slate-400 mb-1">حساب Google (@gmail.com) أو iCloud (@icloud.com)</label>
+          <input id="authEmailInput" type="email" required placeholder="example@gmail.com" dir="ltr"
+            class="w-full theme-input border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-left focus:outline-none focus:border-blue-500" />
+        </div>
+        <div id="authOtpWrap" class="hidden space-y-2">
+          <label class="block text-[11px] text-emerald-300">أدخل رمز التحقق المكوّن من 6 أرقام</label>
+          <input id="authOtpInput" type="text" inputmode="numeric" maxlength="6" placeholder="000000" dir="ltr"
+            class="w-full theme-input border border-emerald-500/50 rounded-xl px-3.5 py-2 text-center tracking-[0.4em] font-mono text-base focus:outline-none focus:border-emerald-400" />
+          <p id="authOtpHint" class="text-[11px] text-slate-400 text-center"></p>
+        </div>
+        <p id="authError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2 text-center"></p>
+        <button id="authSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl text-sm font-bold theme-accent-bg shadow-lg hover:opacity-95 transition">
+          إرسال رمز التحقق
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- FULL COLOR CONTROL MODAL -->
+  <div id="themeModal" class="hidden fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md theme-card border border-slate-700/70 rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-base font-bold flex items-center gap-2">
+            <i data-lucide="palette" class="w-4 h-4 text-violet-400"></i>
+            <span>التحكم الكامل في الألوان</span>
+          </h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">اختار قالب جاهز أو خصص كل لون بنفسك لحظياً</p>
+        </div>
+        <button id="closeThemeBtn" type="button" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Presets -->
+      <div class="mb-4">
+        <div class="text-xs font-semibold text-slate-300 mb-2">قوالب جاهزة</div>
+        <div id="themePresets" class="grid grid-cols-3 gap-2"></div>
+      </div>
+
+      <!-- Individual Color Pickers -->
+      <div class="space-y-2.5 border-t border-slate-700/60 pt-4">
+        <div class="text-xs font-semibold text-slate-300 mb-1">تخصيص كل لون يدوياً</div>
+        <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/40 border border-slate-700/40 text-xs">
+          <span>الخلفية الأساسية</span>
+          <input type="color" data-var="--bg-main" class="theme-picker w-9 h-7 rounded cursor-pointer border-0 bg-transparent" />
+        </label>
+        <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/40 border border-slate-700/40 text-xs">
+          <span>خلفية القوائم والشريط العلوي</span>
+          <input type="color" data-var="--bg-surface" class="theme-picker w-9 h-7 rounded cursor-pointer border-0 bg-transparent" />
+        </label>
+        <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/40 border border-slate-700/40 text-xs">
+          <span>اللون الأساسي للأزرار</span>
+          <input type="color" data-var="--accent" class="theme-picker w-9 h-7 rounded cursor-pointer border-0 bg-transparent" />
+        </label>
+        <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/40 border border-slate-700/40 text-xs">
+          <span>لون التدرج الثانوي</span>
+          <input type="color" data-var="--accent-2" class="theme-picker w-9 h-7 rounded cursor-pointer border-0 bg-transparent" />
+        </label>
+        <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/40 border border-slate-700/40 text-xs">
+          <span>لون رسائلي</span>
+          <input type="color" data-var="--bubble-me" class="theme-picker w-9 h-7 rounded cursor-pointer border-0 bg-transparent" />
+        </label>
+        <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/40 border border-slate-700/40 text-xs">
+          <span>لون رسائل الطرف التاني</span>
+          <input type="color" data-var="--bubble-them" class="theme-picker w-9 h-7 rounded cursor-pointer border-0 bg-transparent" />
+        </label>
+        <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/40 border border-slate-700/40 text-xs">
+          <span>لون النصوص</span>
+          <input type="color" data-var="--text-main" class="theme-picker w-9 h-7 rounded cursor-pointer border-0 bg-transparent" />
+        </label>
+      </div>
+
+      <div class="flex items-center gap-2 mt-5">
+        <button id="resetThemeBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">استعادة الافتراضي</button>
+        <button id="doneThemeBtn" type="button" class="flex-1 py-2.5 rounded-xl theme-accent-bg text-xs font-bold transition">تم وحفظ</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- OPTIONAL LIVE GEMINI API KEY MODAL -->
+  <div id="aiKeyModal" class="hidden fixed inset-0 z-[68] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm theme-card border border-slate-700/70 rounded-3xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-bold flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-violet-400"></i>
+          <span>ربط Mate AI بـ Gemini الحقيقي</span>
+        </h3>
+        <button id="closeAiKeyBtn" type="button" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-400 leading-relaxed mb-3">
+        اختياري تماماً! لو حطّيت مفتاح <strong>Gemini API</strong> الخاص بيك (من Google AI Studio)، هيتحول Mate AI لذكاء حي يجاوبك على أي سؤال في العالم تقريباً زي Gemini. بدون مفتاح، بيكمّل يشتغل بالذكاء المحلي المطوّر.
+      </p>
+      <input id="geminiApiKeyInput" type="password" placeholder="AIzaSy..." dir="ltr"
+        class="w-full theme-input border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-left font-mono focus:outline-none focus:border-violet-500 mb-3" />
+      <p id="aiKeyStatusText" class="text-[11px] text-slate-400 mb-3"></p>
+      <div class="flex items-center gap-2">
+        <button id="clearAiKeyBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/30 text-slate-300 hover:text-rose-300 text-xs font-semibold transition">إزالة المفتاح</button>
+        <button id="saveAiKeyBtn" type="button" class="flex-1 py-2 rounded-xl theme-accent-bg text-xs font-bold transition">حفظ وتفعيل</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ADD REAL FRIEND MODAL -->
+  <div id="addFriendModal" class="hidden fixed inset-0 z-[66] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm theme-card border border-slate-700/70 rounded-3xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-sm font-bold flex items-center gap-2">
+          <i data-lucide="user-plus" class="w-4 h-4 text-emerald-400"></i>
+          <span>إضافة صديق حقيقي</span>
+        </h3>
+        <button id="closeAddFriendBtn" type="button" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="addFriendForm" class="space-y-3">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">اسم الصديق</label>
+          <input id="friendNameInput" type="text" required placeholder="مثال: كريم محمد"
+            class="w-full theme-input border border-slate-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">البريد الإلكتروني (اختياري)</label>
+          <input id="friendEmailInput" type="email" placeholder="friend@gmail.com" dir="ltr"
+            class="w-full theme-input border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-left focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">المدينة / الدولة على الخريطة</label>
+          <select id="friendCitySelect" class="w-full theme-input border border-slate-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-emerald-500">
+            <option value="cairo">القاهرة، مصر</option>
+            <option value="dubai">دبي، الإمارات</option>
+            <option value="london">لندن، بريطانيا</option>
+            <option value="tokyo">طوكيو، اليابان</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl theme-accent-bg text-xs font-bold shadow hover:opacity-95 transition">إضافة إلى المحادثات والخريطة</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Subtle Toast -->
+  <div id="toast" class="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-[60] opacity-0 transition-opacity duration-200 bg-slate-900/95 border border-slate-700 text-slate-100 text-xs font-semibold px-4 py-2 rounded-full shadow-xl flex items-center gap-2">
+    <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-400"></i>
+    <span id="toastText">تم</span>
+  </div>
+
+  <script>
+    // ---------- STATE & DATA ----------
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playTone(freq, duration = 0.08, type = 'sine', vol = 0.08) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.value = vol;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function showToast(text) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastText').textContent = text;
+      t.classList.remove('opacity-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.add('opacity-0'), 1800);
+    }
+
+
+    // Persistent storage helpers (localStorage + safe cookie fallback)
+    function savePersist(key, value) {
+      const str = JSON.stringify(value);
+      try { localStorage.setItem(key, str); } catch (e) {}
+      try {
+        if (key === 'anawinta_user') {
+          document.cookie = key + '=' + encodeURIComponent(str) + '; max-age=31536000; path=/; SameSite=Lax';
+        }
+      } catch (e) {}
+    }
+
+    function loadPersist(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      try {
+        if (key === 'anawinta_user') {
+          const m = document.cookie.match(new RegExp('(?:^|; )' + key + '=([^;]*)'));
+          if (m) return JSON.parse(decodeURIComponent(m[1]));
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function removePersist(key) {
+      try { localStorage.removeItem(key); } catch (e) {}
+      try {
+        if (key === 'anawinta_user') {
+          document.cookie = key + '=; max-age=0; path=/; SameSite=Lax';
+        }
+      } catch (e) {}
+    }
+
+    function saveChatsState() {
+      try {
+        savePersist('anawinta_chats', chats);
+      } catch (e) {}
+    }
+
+    function loadChatsState() {
+      const saved = loadPersist('anawinta_chats');
+      if (!Array.isArray(saved)) return;
+      const fakeIds = new Set(['ahmed', 'sara', 'omar', 'mariam']);
+      saved.forEach(item => {
+        if (!item || !item.id || fakeIds.has(item.id)) return;
+        const existing = chats.find(x => x.id === item.id);
+        if (existing) {
+          if (Array.isArray(item.messages)) existing.messages = item.messages;
+          if (typeof item.lat === 'number' && typeof item.lng === 'number') {
+            existing.lat = item.lat;
+            existing.lng = item.lng;
+          }
+        } else if (!item.isAI) {
+          chats.push(item);
+        }
+      });
+    }
+
+    // Verified real Cairo neighborhood coordinates
+    const USER_LOC = { lat: 30.04442, lng: 31.23571, label: 'أنت — القاهرة، مصر' };
+
+    const chats = [
+      {
+        id: 'ai',
+        name: 'Mate AI',
+        isAI: true,
+        avatar: '✨',
+        gradient: 'from-blue-500 via-violet-500 to-pink-500',
+        status: 'ذكاؤك الشخصي • جاهز في أي وقت',
+        online: true,
+        messages: [
+          { id: 'm-ai-1', sender: 'ai', text: 'أهلاً بيك في أنا وانت 👋 أنا Mate AI المطوّر! دلوقتي:\n• عارف كل تفصيلة عن تطبيق «أنا وانت» (اسألني: اشرح تطبيق أنا وانت).\n• متدرب بعمق على العلوم (فيزياء، كيمياء، أحياء، فلك، علوم أرض، رياضيات، وقوانين عامة) وكتب النحو وتصحيح الصياغة.\n• **بقدر أبحث بنفسي لايف في عدة مصادر** (Wikidata وويكيبيديا وDuckDuckGo) عن أي سؤال.\n• اضغط زر **+ إضافة صديق** فوق عشان تضيف صحابك الحقيقيين!', time: 'الآن' }
+        ]
+      }
+    ];
+
+    let activeChatId = 'ai';
+    let currentTab = 'chats';
+    let selectedMsgId = null;
+
+    // ---------- UPGRADED MATE AI BRAIN (General Knowledge + Laws + Memory) ----------
+    let aiLastTopic = '';
+    let aiLastEntity = '';
+
+    function aiWrap(text, isLegal = false) {
+      const userName = (typeof currentUser !== 'undefined' && currentUser && currentUser.name) ? currentUser.name : '';
+      const prefix = userName ? '' : '';
+      if (isLegal) {
+        return `${prefix}${text}\n\n⚖️ تنويه: دي معلومات قانونية عامة للتوعية ومش بديل عن محامي مختص في حالتك أو آخر تعديلات تشريعية رسمية.`;
+      }
+      return `${prefix}${text}`;
+    }
+
+    function generateAiReply(raw) {
+      const q = raw.replace(/@ai/ig, '').trim().toLowerCase();
+      const name = (typeof currentUser !== 'undefined' && currentUser && currentUser.name) ? currentUser.name : 'يا صاحبي';
+      if (!q) return `قولّي محتاج تعرف إيه ${name} — سواء في القوانين، العلوم، البرمجة، الفلوس، أو حتى نتكلم في أي موضوع عشوائي وأنا هرد عليك بالتفصيل! ✨`;
+
+      // Greetings & personal chat
+      if (/^(سلام|اهلا|أهلا|هاي|ازيك|إزيك|صباح|مساء|عامل ايه|اخبارك|أخبارك|hi|hello)/.test(q)) {
+        return `أهلاً بيك ${name}! نورت الدردشة 😊 أنا تمام وجاهز أحكي معاك في أي حاجة تيجي في بالك.\n\nتحب نتكلم في موضوع قانوني (زي حقوقك في الشغل أو الإيجار أو الإنترنت)، ولا معلومة عامة، ولا فكرة مشروع، ولا نهزر شوية بنكتة أو فزورة؟`;
+      }
+      if (q.includes('مين انت') || q.includes('اسمك') || q.includes('بتعرف ايه') || q.includes('تعرف كل')) {
+        return `أنا Mate AI المساعد الذكي بتاع تطبيق «أنا وانت»!\n• بفهم في القوانين العامة والحقوق (عمل، إيجار، عقود، أحوال شخصية، مرور، جرائم إلكترونية، حماية مستهلك، ضرائب وشركات، ميراث).\n• وبساعدك في العلوم، التاريخ، البرمجة، الاقتصاد، التغذية، المذاكرة، السفر، النكت، الفوازير، والحسابات الرياضية.\n• وبصراحة: أنا هنا شغّال محلياً بقاعدة معرفة واسعة جداً، ولو عندك سؤال في قضية دقيقة أو رقم قانوني جديد جداً بنصحك تراجعه مع محامي أو مصدر رسمي.`;
+      }
+      if (q.includes('شكرا') || q.includes('شكراً') || q.includes('تسلم') || q.includes('حبيبي') || q.includes('متشكر')) {
+        return `العفو ${name}، ده واجبي! لو جه في بالك أي سؤال تاني — حتى لو غريب أو معقد — ابعتهولي على طول وهفصّصهولك. 🌟`;
+      }
+
+      // ===== -1. INTERACTIVE AI TRAINING MEMORY (تعلم: س = ج) =====
+      let customAiMem = loadPersist('anawinta_ai_memory');
+      if (!customAiMem || typeof customAiMem !== 'object') customAiMem = {};
+
+      // Teach command: "تعلم: السؤال = الإجابة"
+      const teachMatch = raw.replace(/@ai/ig, '').trim().match(/^تعلم\s*[:\-]\s*(.+?)\s*=\s*(.+)$/);
+      if (teachMatch) {
+        const key = teachMatch[1].trim().toLowerCase();
+        const val = teachMatch[2].trim();
+        customAiMem[key] = val;
+        savePersist('anawinta_ai_memory', customAiMem);
+        return `تمام يا ${name}! اتعلّمت المعلومة دي وحفظتها في ذاكرتي 🧠:\n• لما تسألني: **${teachMatch[1].trim()}**\n• هرد عليك: **${val}**\n(اكتب «ايه اللي اتعلمته» عشان تشوف كل اللي علّمتهولي!)`;
+      }
+
+      // Forget command: "انسى: السؤال"
+      const forgetMatch = raw.replace(/@ai/ig, '').trim().match(/^انس[ىي]\s*[:\-]\s*(.+)$/);
+      if (forgetMatch) {
+        const key = forgetMatch[1].trim().toLowerCase();
+        if (customAiMem[key]) {
+          delete customAiMem[key];
+          savePersist('anawinta_ai_memory', customAiMem);
+          return `مسحت "${forgetMatch[1].trim()}" من ذاكرتي بنجاح.`;
+        }
+        return `ملقتش "${forgetMatch[1].trim()}" في الحاجات اللي علّمتهالي.`;
+      }
+
+      // Show learned facts
+      if (q.includes('ايه اللي اتعلمته') || q.includes('إيه اللي اتعلمته') || q.includes('ذاكرتك') || q.includes('اللي علمتك')) {
+        const entries = Object.entries(customAiMem);
+        if (!entries.length) {
+          return `لسه ما علّمتنيش حاجة مخصصة! جرّب تكتبلي:\n**تعلم: فريقي المفضل = الأهلي**\nوبعدها اسألني: فريقي المفضل، وهجاوبك فوراً من ذاكرتي 🧠`;
+        }
+        return `الحاجات اللي إنت علّمتهالي وحافظها في ذاكرتي (${entries.length}):\n` + entries.map(([k, v]) => `• **${k}** → ${v}`).join('\n') + `\n\n(تقدر تمسح أي واحدة بكتابة: انسى: الكلمة)`;
+      }
+
+      // Check custom learned memory first!
+      for (const [k, v] of Object.entries(customAiMem)) {
+        if (q.includes(k)) {
+          return `من ذاكرتي اللي علّمتهالي 🧠:\n**${v}**`;
+        }
+      }
+
+      // ===== -0.8 COMPLETE KNOWLEDGE ABOUT «أنا وانت» APP =====
+      if (q.includes('تطبيق أنا وانت') || q.includes('عن التطبيق') || q.includes('مميزات التطبيق') || q.includes('شرح التطبيق') || q.includes('اشرح التطبيق') || q.includes('ازاي استخدم') || q.includes('إزاي أستخدم')) {
+        return `الدليل الكامل لتطبيق **«أنا وانت»** 📱✨:\n\n1. **المحادثات + Mate AI:** شات مع صحابك اللي بتضيفهم بنفسك ومساعدك الذكي Mate AI اللي تقدر تكلمه هنا أو تمنشنه بـ **@AI** جوه أي شات.\n2. **حذف الرسائل بصمت:** المس أي رسالة (أو مرر الماوس عليها) واضغط أيقونة السلة — بتختفي تماماً **بدون ما يظهر «تم حذف هذه الرسالة»**! وفيه زرار فوق لمسح الشات كله بصمت.\n3. **خريطة العالم كله:** بتعرض أماكن صحابك اللي بتضيفهم حول العالم، مع زرار «العالم كله» وتبديل «شوارع / قمر صناعي» وأزرار محادثة ومكالمة مباشرة.\n4. **الألعاب السريعة (4 ألعاب):** إكس أو (ضد AI أو لاعبين)، حجر ورقة مقص، لعبة الذاكرة، وخمّن الرقم.\n5. **مكالمة صوتية وفيديو:** من أي محادثة أو من الخريطة، مع كتم المايك، مكبر الصوت، والكاميرا.\n6. **التحكم الكامل في الألوان:** من أيقونة الباليت فوق (6 قوالب جاهزة منها الوضع الفاتح + تخصيص يدوي لكل لون).\n7. **الذاكرة الدائمة + Google / iCloud:** بتسجّل مرة واحدة بحساب Google أو iCloud والتطبيق بيحفظ دخولك ومحادثاتك وألوانك وتدريبك المخصص تلقائياً.\n8. **البحث الذكي + Gemini:** أقدر أبحث بنفسي في ويكيبيديا عن أي سؤال، ولو أضفت مفتاح Gemini API من زرار Gemini فوق بشتغل بالذكاء الكامل مباشرة!`;
+      }
+
+      // ===== -0.7 DEEP SCIENCE EXPANSION =====
+      if (q.includes('ثرموديناميك') || q.includes('ديناميكا حراري') || q.includes('حرار') || q.includes('إنتروبي') || q.includes('انتروبي') || q.includes('موجات') || q.includes('بصريات') || q.includes('كم ') || q.includes('نسبي')) {
+        return `الفيزياء المتقدمة (الحرارة، الموجات، البصريات، النسبية، والكم) ⚛️:\n\n• **الديناميكا الحرارية:**\n  - القانون الأول (حفظ الطاقة): ΔU = Q - W (التغير في الطاقة الداخلية = الحرارة المكتسبة - الشغل المبذول).\n  - القانون الثاني: الإنتروبي (العشوائية) في نظام معزول تميل للزيادة دائماً.\n• **الموجات والصوت والضوء:**\n  - سرعة الموجة: **v = λ × f** (الطول الموجي × التردد).\n  - قانون سنل للانكسار: **n₁·sin(θ₁) = n₂·sin(θ₂)**.\n  - سرعة الضوء في الفراغ: **c ≈ 3 × 10⁸ م/ث**.\n• **النسبية (أينشتاين):** **E = m·c²** والزمن بيتباطأ عند السرعات القريبة من سرعة الضوء أو الجاذبية العالية.\n• **فيزياء الكم:** طاقة الفوتون **E = h × f** (حيث h ثابت بلانك)، والجسيمات الدقيقة لها طبيعة موجية وجسيمية مزدوجة.`;
+      }
+      if (q.includes('جدول دوري') || q.includes('روابط كيميائي') || q.includes('كيمياء عضوي') || q.includes('عضوية') || q.includes('أحماض') || q.includes('قواعد') || q.includes('ذرة') || q.includes('الكترون')) {
+        return `الكيمياء المتعمقة (الذرة، الجدول الدوري، الروابط، العضوية) 🧪:\n\n• **بنية الذرة:** نواة (بروتونات موجبة + نيوترونات متعادلة) ويدور حولها إلكترونات سالبة. العدد الذري = عدد البروتونات.\n• **الجدول الدوري:** منظم حسب العدد الذري (دورات أفقية ومجموعات رأسية متشابهة في الخواص — زي الفلزات القلوية والغازات النبيلة).\n• **الروابط الكيميائية:**\n  - أيونية: انتقال إلكترونات (فلز + لافلز مثل NaCl).\n  - تساهمية: مشاركة إلكترونات (لافلز + لافلز مثل H₂O).\n  - فلزية: بحر من الإلكترونات الحرة.\n• **الكيمياء العضوية:** مركبات الكربون! أهم عائلاتها: الألكانات (CₙH₂ₙ₊₂)، الألكينات (CₙH₂ₙ)، الألكاينات (CₙH₂ₙ₋₂)، والكحولات (-OH).\n• **الأحماض والقواعد:** الحمض يعطي أيون H⁺ (pH < 7)، والقاعدة تستقبله (pH > 7)، وتفاعلهما يعطي ملحاً وماء (تعادل).`;
+      }
+      if (q.includes('فلك') || q.includes('ثقب أسود') || q.includes('ثقب اسود') || q.includes('مجر') || q.includes('انفجار عظيم') || q.includes('مجموعة شمسي') || q.includes('مجموعه شمسي')) {
+        return `علوم الفلك والفضاء 🌌:\n\n• **المجموعة الشمسية (8 كواكب):** عطارد، الزهرة، الأرض، المريخ (صخرية)، ثم المشتري، زحل، أورانوس، نبتون (غازية/جليدية).\n• **الثقوب السوداء:** مناطق في الفضاء جاذبيتها قوية جداً لدرجة إن حتى الضوء ما يقدرش يهرب منها بعد عبور «أفق الحدث».\n• **المجرات:** الأرض في مجرة **درب التبانة** اللي فيها أكتر من 100 مليار نجم!\n• **الانفجار العظيم:** النظرية العلمية الأرجح لبداية الكون قبل حوالي **13.8 مليار سنة** وتوسّعه المستمر لحد النهاردة.`;
+      }
+      if (q.includes('وراث') || q.includes('جين') || q.includes('كروموسوم') || q.includes('جهاز هضمي') || q.includes('جهاز عصبي') || q.includes('انقسام') || q.includes('علوم أرض') || q.includes('زلزال') || q.includes('بركان')) {
+        return `علم الوراثة والأجهزة الحيوية وعلوم الأرض 🧬🌍:\n\n• **الوراثة والـ DNA:** الإنسان عنده **46 كروموسوم** (23 زوج: نصف من الأب ونصف من الأم). القواعد النيتروجينية: A ترتبط مع T، و C ترتبط مع G.\n• **الانقسام الخلوي:** الميتوزي (نمو وتعويض خلايا — ينتج خليتين متطابقتين)، والميوزي (تكوين الأمشاج — ينتج 4 خلايا بنصف عدد الكروموسومات).\n• **علوم الأرض:** قشرة الأرض مكونة من صفائح تكتونية؛ حركتها بتسبب **الزلازل والبراكين وتكوين الجبال**. وطبقات الغلاف الجوي: التروبوسفير (الطقس)، الستراتوسفير (الأوزون)، الميزوسفير، الثرموسفير، الإكسوسفير.`;
+      }
+
+      // ===== -0.5 DIVERSE NEW DOMAINS (Arabic, English, Biology, Geography, Cooking, Sports, Interview, Stories) =====
+      // World Capitals dictionary
+      const CAPITALS = {
+        'مصر': 'القاهرة', 'السعودية': 'الرياض', 'السعوديه': 'الرياض', 'الإمارات': 'أبوظبي', 'الامارات': 'أبوظبي',
+        'قطر': 'الدوحة', 'الكويت': 'مدينة الكويت', 'البحرين': 'المنامة', 'عمان': 'مسقط', 'الأردن': 'عمّان', 'الاردن': 'عمّان',
+        'لبنان': 'بيروت', 'سوريا': 'دمشق', 'العراق': 'بغداد', 'المغرب': 'الرباط', 'الجزائر': 'الجزائر', 'تونس': 'تونس',
+        'ليبيا': 'طرابلس', 'السودان': 'الخرطوم', 'اليمن': 'صنعاء', 'فلسطين': 'القدس',
+        'اليابان': 'طوكيو', 'الصين': 'بكين', 'كوريا': 'سيول', 'الهند': 'نيودلهي', 'تركيا': 'أنقرة',
+        'فرنسا': 'باريس', 'إيطاليا': 'روما', 'ايطاليا': 'روما', 'ألمانيا': 'برلين', 'المانيا': 'برلين',
+        'إسبانيا': 'مدريد', 'اسبانيا': 'مدريد', 'بريطانيا': 'لندن', 'انجلترا': 'لندن', 'إنجلترا': 'لندن',
+        'روسيا': 'موسكو', 'أمريكا': 'واشنطن العاصمة', 'امريكا': 'واشنطن العاصمة', 'كندا': 'أوتاوا', 'البرازيل': 'برازيليا',
+        'أستراليا': 'كانبرا', 'استراليا': 'كانبرا'
+      };
+      if (q.includes('عاصم')) {
+        for (const [country, cap] of Object.entries(CAPITALS)) {
+          if (q.includes(country.toLowerCase())) {
+            return `عاصمة **${country}** هي **${cap}** 🌍`;
+          }
+        }
+        return `اسألني عن عاصمة أي دولة (مثلاً: عاصمة اليابان، عاصمة فرنسا، عاصمة السعودية، عاصمة البرازيل) وهقولك فوراً! 🌍`;
+      }
+
+      // Interactive Arabic Spelling & Phrasing Proofreader ("صحح: ..." / "صياغة: ..." / "إملاء: ...")
+      const proofMatch = raw.replace(/@ai/ig, '').trim().match(/^(صحح|صياغة|صياغه|إملاء|املاء|دقق|تصحيح)\s*[:\-]\s*(.+)$/);
+      if (proofMatch) {
+        let fixed = proofMatch[2].trim();
+        const notes = [];
+        const rules = [
+          [/انشاء\s*الله|إنشاء\s*الله/g, 'إن شاء الله', 'تُكتب «إن شاء الله» منفصلة وليس «إنشاء»'],
+          [/(^|\s)هاذا(?=\s|$)/g, '$1هذا', '«هذا» تُكتب بدون ألف بعد الهاء'],
+          [/(^|\s)لاكن(?=\s|$)/g, '$1لكن', '«لكن» تُكتب بدون ألف بعد اللام'],
+          [/(^|\s)ذالك(?=\s|$)/g, '$1ذلك', '«ذلك» تُكتب بدون ألف بعد الذال'],
+          [/(^|\s)مساءاً(?=\s|$)/g, '$1مساءً', 'لا نضع ألف تنوين بعد الهمزة المسبوقة بألف (مساءً)'],
+          [/(^|\s)صباحاً?(?=\s|$)/g, '$1صباحًا', 'تنوين الفتح على الحرف قبل الألف (صباحًا)'],
+          [/(^|\s)خطاء|الخطاء(?=\s|$)/g, '$1الخطأ', 'الصواب: «الخطأ» / «خطأ»'],
+          [/(^|\s)متي(?=\s|$)/g, '$1متى', '«متى» تنتهي بألف مقصورة (ى)'],
+          [/(^|\s)فى(?=\s|$)/g, '$1في', '«في» تنتهي بياء (ي)'],
+          [/(^|\s)الى(?=\s|$)/g, '$1إلى', '«إلى» همزة قطع وتنتهي بألف مقصورة'],
+          [/(^|\s)علي(?=\s|$)/g, '$1على', 'حرف الجر يُكتب «على» بألف مقصورة (إلا اسم الشخص علي)'],
+          [/(^|\s)سوف\s+لن(?=\s|$)/g, '$1لن', '«سوف لن» خطأ صياغي؛ الصواب «لن» فقط'],
+          [/(^|\s)انا(?=\s|$)/g, '$1أنا', '«أنا» بهمزة قطع فوق الألف'],
+          [/(^|\s)انت(?=\s|$)/g, '$1أنت', '«أنت» بهمزة قطع فوق الألف']
+        ];
+        for (const [re, rep, note] of rules) {
+          if (re.test(fixed)) {
+            fixed = fixed.replace(re, rep);
+            notes.push(`• ${note}`);
+          }
+        }
+        if (!notes.length) {
+          return `الجملة شكلها سليمة إملائياً وصياغياً! ✅\n«${fixed}»`;
+        }
+        return `**تصحيح الصياغة والإملاء** ✍️:\n\n• **قبل:** ${proofMatch[2].trim()}\n• **بعد:** **${fixed}**\n\n**السبب:**\n${notes.join('\n')}`;
+      }
+
+      // Common Arabic spelling & phrasing mistakes guide
+      if (q.includes('أخطاء إملائي') || q.includes('اخطاء املائي') || q.includes('أخطاء شائع') || q.includes('صياغ') || q.includes('همز')) {
+        return `أشهر **أخطاء الإملاء والصياغة** وتصحيحها ✍️:\n\n• **إن شاء الله** (خطأ: إنشاء الله)\n• **هذا / لكن / ذلك** (خطأ: هاذا / لاكن / ذالك)\n• **مساءً / سماءً / جزءًا** (لا ألف بعد الهمزة المسبوقة بألف)\n• **لن** (خطأ: سوف لن)\n• **مبارك** (الأفصح من: مبروك)\n• **الهمزات:** همزة الوصل لا تُكتب (استخدام، اسم، ابن) — همزة القطع تُكتب (أحمد، إلى، أن، إرسال).\n\nجرّب تكتبلي: **صحح: انشاء الله هاذا خطاء** وهصلّحهالك فوراً!`;
+      }
+
+      // Arabic Grammar Reference Books + Complete Syntax Summary
+      if (q.includes('كتب النحو') || q.includes('كتاب نحو') || q.includes('الآجرومية') || q.includes('الألفية') || q.includes('النحو الواضح')) {
+        return `أهم **كتب النحو العربي المرجعية** 📚:\n\n1. **متن الآجرومية (ابن آجروم):** أفضل وأسهل بداية لتعلّم أساسيات الإعراب والمرفوعات والمنصوبات والمجرورات.\n2. **النحو الواضح (علي الجارم ومصطفى أمين):** شرح عصري بأمثلة وتدريبات ممتازة لكل المستويات.\n3. **قطر الندى وبلّ الصدى (ابن هشام):** نقلة ممتازة للمستوى المتوسط مع شواهد دقيقة.\n4. **شذور الذهب (ابن هشام):** أوسع وأعمق للمتخصصين.\n5. **ألفية ابن مالك:** 1000 بيت شعري تجمع قواعد النحو والصرف كاملة (مع شرح ابن عقيل).\n\nاسألني عن أي قاعدة (كان وأخواتها، إنّ، التوابع، نصب/جزم المضارع، البلاغة) وهشرحهالك!`;
+      }
+
+      // Arabic grammar & syntax rules
+      if (q.includes('نحو') || q.includes('بلاغ') || q.includes('مبتدأ') || q.includes('فاعل') || q.includes('إعراب') || q.includes('اعراب') || q.includes('كان وأخواتها') || q.includes('إن وأخواتها') || q.includes('توابع') || q.includes('مضارع') || q.includes('منصوبات')) {
+        return `**مرجع قواعد النحو العربي والصياغة** 📖:\n\n• **الجملة الاسمية:** مبتدأ مرفوع + خبر مرفوع (العلمُ نورٌ).\n• **الجملة الفعلية:** فعل + فاعل مرفوع (+ مفعول به منصوب).\n• **النواسخ:**\n  - **كان وأخواتها:** ترفع المبتدأ وتنصب الخبر.\n  - **إنّ وأخواتها:** تنصب المبتدأ وترفع الخبر.\n• **أهم المنصوبات:** المفعول به، المفعول لأجله (لبيان السبب)، المفعول المطلق، الحال (يبين الهيئة)، التمييز، والمنادى.\n• **التوابع (تتبع ما قبلها في الإعراب):** النعت، العطف، التوكيد، البدل.\n• **الفعل المضارع:** يُنصب بـ (أن، لن، كي، حتى، لام التعليل)، ويُجزم بـ (لم، لا الناهية، لام الأمر).\n• **البلاغة:** التشبيه (مثل/كـ)، الاستعارة، الكناية.\n\n(تقدر كمان تكتب **صحح: جملتك** أو **كتب النحو**!)`;
+      }
+
+      // English grammar
+      if (q.includes('انجليزي') || q.includes('إنجليزي') || q.includes('english') || q.includes('grammar') || q.includes('أزمن') || q.includes('ازمن')) {
+        return `أهم قواعد اللغة الإنجليزية باختصار 🇬🇧:\n\n• **Present Simple (المضارع البسيط):** للعادات والحقائق — \`I work / She works\`.\n• **Present Continuous (المستمر):** لحاجة بتحصل دلوقتي — \`I am studying\`.\n• **Past Simple (الماضي البسيط):** لحاجة خلصت في الماضي — \`I went / She played\`.\n• **Future (المستقبل):** \`will + verb\` للقرارات السريعة، و \`going to + verb\` للخطط.\n• **a / an / the:** \`an\` قبل صوت متحرك (an apple)، \`a\` قبل ساكن (a book)، \`the\` للشيء المعرّف.\n• **الفرق بين do و make:** \`do\` للمهام (do homework)، و \`make\` للإنتاج أو القرار (make a cake / make a decision).`;
+      }
+
+      // Biology
+      if (q.includes('أحياء') || q.includes('احياء') || q.includes('خلي') || q.includes('dna') || q.includes('بناء ضوئي') || q.includes('دم') || q.includes('قلب') || q.includes('مخ')) {
+        return `أساسيات علم الأحياء وجسم الإنسان 🧬:\n\n• **الخلية:** وحدة بناء الكائن الحي (النباتية فيها جدار خلوي وبلاستيدات خضراء زيادة عن الحيوانية).\n• **البناء الضوئي:** 6CO₂ + 6H₂O + ضوء → C₆H₁₂O₆ (جلوكوز) + 6O₂.\n• **الـ DNA:** الحمض النووي اللي بيحمل الشفرة الوراثية في كل خلية.\n• **فصائل الدم:** O⁻ معطي عام (بس ياخد من O⁻ فقط)، و AB⁺ مستقبل عام.\n• **القلب:** فيه 4 حجرات (أذينين وبطينين) وبيضخ الدم طول العمر بدون توقف.`;
+      }
+
+      // Cooking & recipes
+      if (q.includes('طبخ') || q.includes('وصف') || q.includes('مكرون') || q.includes('كشري') || q.includes('جعان') || q.includes('اكلة') || q.includes('أكلة')) {
+        return `وصفات سريعة ولذيذة 🍳:\n\n1. **مكرونة وايت صوص في 15 دقيقة:** اسلق المكرونة، وفي طاسة حط زبدة + توم مفروم + معلقة دقيق + لبن تدريجي لحد ما يتقل + جبنة + ملح وفلفل، وقلّب فيها المكرونة!\n2. **أومليت بالخضار والجبنة:** 3 بيضات + فلفل ألوان + طماطم + بصل صغير + رشة ملح وفلفل + جبنة موتزاريلا، على نار هادية دقيقتين لكل وش.\n3. **بان كيك سهل:** كوب دقيق + كوب لبن + بيضة + معلقة سكر + معلقة بيكنج بودر، واخبزهم على طاسة سخنة!`;
+      }
+
+      // Sports & Football
+      if (q.includes('كورة') || q.includes('كرة') || q.includes('تسلل') || q.includes('رياض') || q.includes('جيم') || q.includes('عضل') || q.includes('تمارين')) {
+        return `الرياضة وكرة القدم ⚽💪:\n\n• **قانون التسلل (Offside):** اللاعب يكون متسللاً لو كان أقرب لخط مرمى الخصم من آخر تاني مدافع ومن الكرة لحظة تمريرها له، وتدخل في اللعب.\n• **البطاقات:** صفراء (إنذار)، صفراء ثانية = حمراء (طرد)، حمراء مباشرة = طرد فوري.\n• **أفضل تقسيمة جيم (Push / Pull / Legs):**\n  - يوم دفع (صدر، كتف، تراي).\n  - يوم سحب (ضهر، باي).\n  - يوم رجلين وبطن.\n  - يوم راحة لتنمو العضلات.`;
+      }
+
+      // CV & Interview
+      if (q.includes('إنترفيو') || q.includes('انترفيو') || q.includes('مقابل') || q.includes('cv') || q.includes('سيرة ذاتي') || q.includes('وظيف')) {
+        return `أسرار النجاح في الإنترفيو والـ CV 💼:\n\n• **سؤال "احكيلي عن نفسك":** ركّز على (مين إنت في سطر → أهم خبراتك وإنجازاتك بأرقام → ليه متحمس للوظيفة دي).\n• **سؤال "إيه نقطة ضعفك؟":** قول مهارة حقيقية بس مش قاتلة للوظيفة، ووضّح بتعمل إيه عشان تطوّرها.\n• **الـ CV القوي:** صفحة واحدة واضحة، بدون أخطاء إملائية، استخدم كلمات فعل وإنجازات رقمية بدل كلام إنشائي.\n• **نصيحة ذهبية:** اسأل المحاور في الآخر سؤال ذكي عن الفريق أو أهداف الدور!`;
+      }
+
+      // Stories
+      if (q.includes('قصة') || q.includes('قصه') || q.includes('حكاي') || q.includes('احكيلي')) {
+        const stories = [
+          'كان فيه نحلة صغيرة بتطير كل يوم تلم رحيق بكمية بسيطة جداً. سألها عصفور: «إنتي ليه بتتعبي نفسك والكمية صغيرة أوي كده؟» ردّت النحلة: «النقطة الصغيرة بتاعتي مع نقط باقي النحل بتعمل خلية عسل تكفي الكل!» — العبرة: أي خطوة صغيرة بتتكرر كل يوم بتصنع نتيجة ضخمة. 🐝',
+          'فلاح ضاعت ساعته الغالية في مخزن قش كبير. دور عليها بالساعات ملقاهاش، فاستأذن شوية أطفال يلاقوها. طفل صغير قال للكل: «اقعدوا ساكتين تماماً!».. وسكتوا، فسمعوا صوت «تك.. تك.. تك» ولقوا الساعة فوراً! — العبرة: في وسط الدوشة والتوتر، الهدوء هو أسرع طريق للحل. ⏳'
+        ];
+        return `قصة قصيرة ليك 📖:\n\n${stories[Math.floor(Math.random() * stories.length)]}`;
+      }
+
+      // Content creation & Design & AI explanation
+      if (q.includes('يوتيوب') || q.includes('تيك توك') || q.includes('محتوى') || q.includes('تصميم') || q.includes('مونتاج') || q.includes('كيف يعمل الذكاء')) {
+        return `صناعة المحتوى والذكاء الاصطناعي 🎬:\n• **أول 3 ثواني في الفيديو (الخطّاف):** أهم لحظة! ابدأ بسؤال غريب أو نتيجة مبهرة عشان الناس تكمل.\n• **الاستمرارية > الكمال:** انشر فيديو كل أسبوع بجودة مقبولة وحسّن كل مرة بدل ما تستنى الفيديو المثالي.\n• **إزاي الذكاء الاصطناعي بيشتغل؟** بيتدرب على كميات ضخمة من البيانات، وبيتعلم الأنماط والعلاقات بين الكلمات والأرقام عشان يقدر يولّد إجابات أو صور أو يحل مشاكل جديدة.`;
+      }
+
+      // Extra unit conversions (weight & volume & time)
+      const kgToLb = q.match(/(\d+(?:\.\d+)?)\s*(?:كيلو|كجم|kg).*(?:باوند|رطل|lb)/);
+      if (kgToLb) {
+        const kg = parseFloat(kgToLb[1]);
+        return `تحويل الوزن ⚖️:\n${kg} كجم = **${+(kg * 2.20462).toFixed(2)} باوند (رطل)**`;
+      }
+      const gToKg = q.match(/(\d+(?:\.\d+)?)\s*(?:جرام|جم|g\b).*(?:كيلو|كجم|kg)/);
+      if (gToKg) {
+        const g = parseFloat(gToKg[1]);
+        return `تحويل الوزن ⚖️:\n${g} جرام = **${+(g / 1000).toFixed(4)} كجم**`;
+      }
+      const hrToMin = q.match(/(\d+(?:\.\d+)?)\s*(?:ساع[ةه]|ساعات|hr).*(?:دقيق|دقايق|ثاني)/);
+      if (hrToMin) {
+        const hr = parseFloat(hrToMin[1]);
+        return `تحويل الوقت ⏱️:\n${hr} ساعة = **${+(hr * 60).toFixed(2)} دقيقة** = **${+(hr * 3600).toFixed(0)} ثانية**`;
+      }
+
+      // Psychology & Stress
+      if (q.includes('توتر') || q.includes('قلق') || q.includes('مخنوق') || q.includes('زعلان') || q.includes('تعبان نفسيا') || q.includes('ثق') || q.includes('تواصل')) {
+        return `كلام مهم لراحتك النفسية وتواصلك مع الناس 💙:\n• **وقت التوتر:** جرّب تمرين التنفس 4-7-8 (شهيق 4 ثواني → اكتم 7 ثواني → زفير بطيء 8 ثواني) 3 مرات.\n• **لما تتضغط:** قسّم المشكلة الكبيرة لخطوة واحدة صغيرة تقدر تعملها في 10 دقايق.\n• **فن التواصل:** اسمع عشان تفهم مش بس عشان ترد، وعبّر عن مشاعرك بهدوء وبوضوح.\n(لو الضيق مستمر لفترة طويلة ومأثر على حياتك، الكلام مع متخصص نفسي خطوة شجاعة ومفيدة جداً).`;
+      }
+
+      // ===== -0.2 SMART WRITER (Messages & Emails) =====
+      if (q.includes('رسالة اعتذار') || q.includes('رساله اعتذار') || q.includes('اعتذر')) {
+        return `رسالة اعتذار جاهزة للإرسال ✉️:\n\n«أهلاً [الاسم]، حبيت أعتذر لك بجد عن اللي حصل/التأخير. ما كانش قصدي خالص أضايقك، وحقك عليا. مقدّر جداً علاقتنا وإن شاء الله ما يتكررش تاني. أتمنى نتكلم قريب ونصفي الجو 😊»`;
+      }
+      if (q.includes('تهنئ') || q.includes('عيد ميلاد') || q.includes('مبروك النجاح')) {
+        return `رسالة تهنئة دافئة 🎉:\n\n«كل سنة وإنت طيب وبألف خير وصحة وسعادة! 🎂 عقبال سنين كتير مليانة نجاح وراحة بال، وتتحقق فيها كل أحلامك وأكتر كمان. تستاهل كل خير يا جميل!»`;
+      }
+      if (q.includes('إيميل شغل') || q.includes('ايميل شغل') || q.includes('تقديم علي وظيف') || q.includes('تقديم على وظيف')) {
+        return `إيميل تقديم على وظيفة احترافي 💼:\n\nالموضوع: التقدم لوظيفة [اسم الوظيفة] — [اسمك]\n\nتحية طيبة،\nأتقدم إليكم بطلب الانضمام إلى فريقكم في وظيفة [اسم الوظيفة]. لدي خبرة في [مجالك/أهم مهاراتك]، وتمكنت من تحقيق [إنجاز سريع]. مرفق لكم السيرة الذاتية، وأتطلع لفرصة التحدث معكم قريباً.\n\nمع خالص التقدير،\n[اسمك] | [إيميلك]`;
+      }
+
+      // ===== -0.2 SMART COMPARISONS =====
+      if (q.includes('آيفون') || q.includes('ايفون') || q.includes('أندرويد') || q.includes('اندرويد')) {
+        return `الفرق بين **iPhone** و **Android** 📱:\n• **iPhone (iOS):** ثبات عالي، كاميرا فيديو ممتازة، تحديثات طويلة، وأمان قوي — لكن خيارات التخصيص والسعر أعلى.\n• **Android:** حرية كاملة في التخصيص، تنوع ضخم في الأسعار والبطاريات والشحن السريع، وسهولة نقل الملفات.\n**الخلاصة:** عايز بساطة وتصوير فيديو وسلاسة سنين؟ آيفون. عايز حرية ومواصفات عالية بسعر أوسع؟ أندرويد!`;
+      }
+      if (q.includes('frontend') || q.includes('backend') || q.includes('فرونت') || q.includes('باك اند')) {
+        return `الفرق بين **Frontend** و **Backend** 💻:\n• **Frontend (الواجهة):** كل اللي المستخدم بيشوفه ويتفاعل معاه (ألوان، أزرار، قوائم) — أدواته: HTML, CSS, JavaScript, React.\n• **Backend (الخلفية):** العقل والسيرفر وقاعدة البيانات اللي بتحفظ الحسابات والرسائل وتتحقق من الأمان — أدواته: Node.js, Python, PHP, SQL.\n• **Full-Stack:** بيعمل الاتنين سوا!`;
+      }
+      if (q.includes('الفرق بين الذكاء') || q.includes('machine learning') || q.includes('تعلم الآل')) {
+        return `الفرق بين **AI** و **Machine Learning** 🤖:\n• **الذكاء الاصطناعي (AI):** المظلة الكبيرة لأي برنامج يقدر يفكر أو يتصرف بذكاء بشري.\n• **تعلم الآلة (ML):** جزء جوه الـ AI بيخلي البرنامج يتعلم من البيانات والأمثلة لوحده بدل ما نكتبله كل قاعدة يدوياً.\n• **التعلم العميق (Deep Learning):** نوع متقدم من ML بيستخدم شبكات عصبية زي دماغ الإنسان (وهو اللي مشغّل النماذج الكبيرة زي Gemini).`;
+      }
+      if (q.includes('تمليك') || q.includes('الفرق بين الإيجار')) {
+        return `الفرق بين **التمليك** و **الإيجار** 🏠:\n• **التمليك:** أصل بيزيد قيمته مع الوقت وأمان واستقرار، لكن محتاج سيولة كبيرة ومصاريف صيانة والتزام طويل.\n• **الإيجار:** مرونة عالية، تقدر تغيّر مكانك بسهولة، وفلوسك تفضل معاك تستثمرها — لكن بتدفع قيمة شهرية غير مستردة.`;
+      }
+
+      // ===== -0.2 SMART PLANNERS & IDEAS =====
+      if (q.includes('خطة تعلم') || q.includes('خطه تعلم') || q.includes('اتعلم انجليزي') || q.includes('أتعلم إنجليزي')) {
+        return `خطة 30 يوم لتطوير الإنجليزي 🇬🇧:\n• **الأسبوع 1:** 10 كلمات يومياً في جمل + استماع بودكاست أو فيديو بسيط 15 دقيقة.\n• **الأسبوع 2:** راجع الأزمنة الأساسية (Past / Present / Future) وتكلم مع نفسك 5 دقايق يومياً.\n• **الأسبوع 3:** شاهد فيلم أو حلقة بترجمة إنجليزي وسجّل العبارات الجديدة.\n• **الأسبوع 4:** لخّص يومك في 5 جمل إنجليزي كتابة + كرر النطق بصوت عالي!`;
+      }
+      if (q.includes('هدي') || q.includes('هداي')) {
+        return `أفكار هدايا حلوة لأي مناسبة 🎁:\n• **عملية:** ساعة ذكية، سماعات لاسلكية، مج حراري باسم الشخص، أو باور بانك شيك.\n• **شخصية ولمستها دافية:** برواز بصورة حلوة، نوت بوك فخمة، برفيوم هادي، أو كتاب في مجاله.\n• **تجربة:** عزومة في مكان بيحبه أو رحلة ليوم واحد!`;
+      }
+      if (q.includes('أسماء مشاريع') || q.includes('اسماء مشاريع') || q.includes('اسم مشروع') || q.includes('اسم قناة')) {
+        return `أفكار أسماء جذابة وسهلة الحفظ لمشروع أو قناة ✨:\n• طابع عصري: **نبض • خطوة • لمسة • مدار • زخم**\n• طابع تقني/ذكي: **ومضة • إشارة • فكر AI • مسار • نقطة**\n• طابع شبابي دافئ: **أنا وانت • قعدة • حكاية • سهرة • رايق**\nقولّي مجال مشروعك وأقترحلك 10 أسماء مخصوص ليه!`;
+      }
+
+      // ===== -0.2 QUADRATIC EQUATION SOLVER ("حل معادلة 1 -5 6") =====
+      const quadMatch = q.match(/(?:حل|معادل[ةه])[^\d\-]*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/);
+      if (quadMatch) {
+        const a = parseFloat(quadMatch[1]);
+        const b = parseFloat(quadMatch[2]);
+        const c = parseFloat(quadMatch[3]);
+        if (a === 0) return 'قيمة a لا يمكن تكون صفر في المعادلة التربيعية!';
+        const disc = b * b - 4 * a * c;
+        let out = `حل المعادلة التربيعية (${a}x² + ${b}x + ${c} = 0) 🧮:\nالمميز Δ = b² - 4ac = **${+disc.toFixed(4)}**\n`;
+        if (disc > 0) {
+          const x1 = +((-b + Math.sqrt(disc)) / (2 * a)).toFixed(4);
+          const x2 = +((-b - Math.sqrt(disc)) / (2 * a)).toFixed(4);
+          return out + `يوجد حلان حقيقيان:\n• **x₁ = ${x1}**\n• **x₂ = ${x2}**`;
+        } else if (disc === 0) {
+          const x = +((-b) / (2 * a)).toFixed(4);
+          return out + `يوجد حل حقيقي واحد مكرر:\n• **x = ${x}**`;
+        } else {
+          const real = +((-b) / (2 * a)).toFixed(4);
+          const imag = +(Math.sqrt(-disc) / (2 * a)).toFixed(4);
+          return out + `لا توجد حلول حقيقية (حلول مركبة):\n• **x = ${real} ± ${imag}i**`;
+        }
+      }
+
+      // ===== -0.2 MINI BUILT-IN TRANSLATION DICTIONARY =====
+      const DICT = {
+        'شكراً': 'Thank you', 'شكرا': 'Thank you', 'مرحبا': 'Hello', 'أهلا': 'Welcome / Hi',
+        'صباح الخير': 'Good morning', 'مساء الخير': 'Good evening', 'تصبح على خير': 'Good night',
+        'بحبك': 'I love you', 'صديق': 'Friend', 'وقت': 'Time', 'نجاح': 'Success',
+        'عمل': 'Work', 'حياة': 'Life', 'مدرسة': 'School', 'قانون': 'Law', 'معلومة': 'Information',
+        'مشكلة': 'Problem', 'حل': 'Solution', 'فرصة': 'Opportunity', 'مستقبل': 'Future'
+      };
+      if (q.includes('ترجم')) {
+        for (const [ar, en] of Object.entries(DICT)) {
+          if (q.includes(ar)) return `الترجمة 🌐:\n**${ar}** = **${en}**`;
+        }
+      }
+
+      // ===== 0. SMART SCIENTIFIC CALCULATOR & CONVERTER =====
+      // Percentage: "20% من 500" or "20٪ من 500" or "20% of 500"
+      const pctMatch = q.match(/(\d+(?:\.\d+)?)\s*[%٪]\s*(?:من|of)\s*(\d+(?:\.\d+)?)/);
+      if (pctMatch) {
+        const pct = parseFloat(pctMatch[1]);
+        const total = parseFloat(pctMatch[2]);
+        const res = +(pct * total / 100).toFixed(4);
+        return `حساب النسبة المئوية 🧮:\n${pct}% × ${total} ÷ 100 = **${res}**`;
+      }
+
+      // Square root: "جذر 144" or "sqrt(144)"
+      const sqrtMatch = q.match(/(?:جذر|sqrt)\s*\(?\s*(\d+(?:\.\d+)?)\s*\)?/);
+      if (sqrtMatch) {
+        const num = parseFloat(sqrtMatch[1]);
+        return `الجذر التربيعي 🧮:\n√${num} = **${+(Math.sqrt(num).toFixed(6))}**`;
+      }
+
+      // Trig in degrees: "sin(30)" "cos 60" "tan(45)"
+      const trigMatch = q.match(/(sin|cos|tan)\s*\(?\s*(-?\d+(?:\.\d+)?)\s*\)?/);
+      if (trigMatch) {
+        const fn = trigMatch[1];
+        const deg = parseFloat(trigMatch[2]);
+        const rad = deg * Math.PI / 180;
+        if (fn === 'tan' && Math.abs((deg % 180) - 90) < 1e-9) {
+          return `tan(${deg}°) = **غير معرّف (∞)** لأن cos(${deg}°) = 0`;
+        }
+        const val = +(Math[fn](rad).toFixed(6));
+        return `حساب المثلثات (بالدرجات) 📐:\n${fn}(${deg}°) = **${val}**`;
+      }
+
+      // Circle area shortcut: "مساحة دائرة ... 7"
+      const circleMatch = q.match(/مساح[ةه]\s*(?:ال)?دائر[ةه][^\d]*(\d+(?:\.\d+)?)/);
+      if (circleMatch) {
+        const r = parseFloat(circleMatch[1]);
+        const area = +(Math.PI * r * r).toFixed(4);
+        const circ = +(2 * Math.PI * r).toFixed(4);
+        return `حساب الدائرة (نصف القطر نق = ${r}) ⭕:\n• المساحة = π × نق² = **${area}**\n• المحيط = 2 × π × نق = **${circ}**`;
+      }
+
+      // Rectangle area shortcut: "مساحة مستطيل 5 و 8"
+      const rectMatch = q.match(/مساح[ةه]\s*(?:ال)?مستطيل[^\d]*(\d+(?:\.\d+)?)[^\d]+(\d+(?:\.\d+)?)/);
+      if (rectMatch) {
+        const l = parseFloat(rectMatch[1]);
+        const w = parseFloat(rectMatch[2]);
+        return `حساب المستطيل (${l} × ${w}) ▭:\n• المساحة = الطول × العرض = **${+(l * w).toFixed(4)}**\n• المحيط = 2 × (الطول + العرض) = **${+(2 * (l + w)).toFixed(4)}**`;
+      }
+
+      // Triangle area shortcut: "مساحة مثلث 10 و 6"
+      const triMatch = q.match(/مساح[ةه]\s*(?:ال)?مثلث[^\d]*(\d+(?:\.\d+)?)[^\d]+(\d+(?:\.\d+)?)/);
+      if (triMatch) {
+        const b = parseFloat(triMatch[1]);
+        const h = parseFloat(triMatch[2]);
+        return `حساب المثلث (القاعدة = ${b}، الارتفاع = ${h}) 🔺:\n• المساحة = ½ × القاعدة × الارتفاع = **${+(0.5 * b * h).toFixed(4)}**`;
+      }
+
+      // Unit conversions
+      const tempC = q.match(/(\d+(?:\.\d+)?)\s*(?:درج[ةه]|c|مئوي[ةه]).*(?:فهرنهايت|f)/);
+      if (tempC) {
+        const c = parseFloat(tempC[1]);
+        return `تحويل الحرارة 🌡️:\n${c}°C = (9/5 × ${c}) + 32 = **${+((c * 9/5) + 32).toFixed(2)}°F**\nوبالكلفن = **${+(c + 273.15).toFixed(2)} K**`;
+      }
+      const kmToM = q.match(/(\d+(?:\.\d+)?)\s*(?:كم|كيلو ?متر|km).*(?:متر|m\b)/);
+      if (kmToM) {
+        const km = parseFloat(kmToM[1]);
+        return `تحويل المسافة 📏:\n${km} كم = **${+(km * 1000).toFixed(2)} متر** = **${+(km * 100000).toFixed(0)} سم**`;
+      }
+
+      // Power expressions like "2^10" or "(5+3)^2"
+      const mathExpr = q.replace(/×/g, '*').replace(/÷/g, '/').replace(/\^/g, '**').replace(/٪/g, '%');
+      if (/^[\d\s\+\-\*\/\(\)\.]+$/.test(mathExpr) && /[\+\-\*\/]/.test(mathExpr)) {
+        try {
+          const val = Function('"use strict";return (' + mathExpr + ')')();
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            return `حسبتهالك بدقة! 🧮\n**${raw.trim()} = ${+val.toFixed(6)}**`;
+          }
+        } catch (e) {}
+      }
+
+      // ===== 0.5 SCIENTIFIC LAWS (PHYSICS / CHEMISTRY / MATH) =====
+      // Focused answer: Universal Law of Gravitation (prevents colliding with legal "قانون"!)
+      if (q.includes('جاذبي') || q.includes('الجذب العام') || q.includes('قانونه')) {
+        return `**قانون الجذب العام لنيوتن** 🍎🌍:\n\n**F = G × (m₁ × m₂) / r²**\n\n• **F:** قوة الجاذبية بين الجسمين (نيوتن).\n• **m₁ , m₂:** كتلتا الجسمين (كجم).\n• **r:** المسافة بين مركزي الجسمين (متر).\n• **G:** ثابت الجذب العام (**6.674 × 10⁻¹¹** نيوتن·م²/كجم²).\n\n**المعنى ببساطة:** كل جسمين في الكون بيجذبوا بعض بقوة بتزيد كل ما كتلتهم تكبر، وبتقل بسرعة جداً كل ما المسافة بينهم تزيد (عكسياً مع مربع المسافة).`;
+      }
+
+      if (q.includes('نيوتن') || q.includes('فيزياء') || q.includes('فيزيا') || q.includes('حرك') || q.includes('قوة') || q.includes('عجل') || q.includes('طاقة') || q.includes('طاقه') || q.includes('شغل') || q.includes('اينشتاين') || q.includes('أينشتاين') || q.includes('كثاف') || q.includes('ضغط')) {
+        return `أهم قوانين الفيزياء ⚡:\n\n1. **قوانين نيوتن:**\n• الأول (القصور الذاتي): الجسم يظل ساكناً أو متحركاً بسرعة ثابتة ما لم تؤثر عليه قوة محصلة.\n• الثاني: **F = m × a** (القوة = الكتلة × العجلة).\n• الثالث: لكل فعل رد فعل مساوٍ له في المقدار ومضاد في الاتجاه.\n\n2. **السرعة والعجلة ومعادلات الحركة:**\n• v = d / t  |  a = (v₂ - v₁) / t\n• v = v₀ + a·t  |  d = v₀·t + ½a·t²  |  v² = v₀² + 2a·d\n\n3. **الطاقة والشغل والقدرة:**\n• الشغل: W = F × d × cos(θ)\n• طاقة الحركة: KE = ½m·v²  |  طاقة الوضع: PE = m·g·h\n• القدرة: P = W / t  |  معادلة أينشتاين: **E = m·c²**\n\n4. **الكثافة والضغط:**\n• الكثافة: ρ = m / V  |  الضغط: P = F / A  |  قانون هوك: F = -k·x`;
+      }
+      if (q.includes('أوم') || q.includes('اوم') || q.includes('كهرب') || q.includes('تيار') || q.includes('مقاوم') || q.includes('جهد')) {
+        return `قوانين الكهرباء وقانون أوم 🔌:\n\n• **قانون أوم:** V = I × R (الجهد = التيار × المقاومة)\n• **القدرة الكهربائية:** P = V × I = I² × R = V² / R\n• **الشحنة:** Q = I × t\n• **المقاومات على التوالي:** R_total = R₁ + R₂ + ...\n• **المقاومات على التوازي:** 1/R_total = 1/R₁ + 1/R₂ + ...\n• **الطاقة الكهربائية:** E = P × t`;
+      }
+      if (q.includes('كيمياء') || q.includes('كيميا') || q.includes('مول') || q.includes('غاز') || q.includes('بويل') || q.includes('شارل') || q.includes('ph') || q.includes('افوجادرو') || q.includes('أفوجادرو') || q.includes('تركيز')) {
+        return `أهم قوانين الكيمياء 🧪:\n\n• **عدد المولات:** n = m / M (الكتلة ÷ الكتلة المولية)\n• **عدد الجزيئات:** N = n × Nₐ (حيث ثابت أفوجادرو Nₐ = 6.022 × 10²³)\n• **التركيز المولاري:** C = n / V (المولات ÷ الحجم باللتر)\n• **التخفيف:** C₁ × V₁ = C₂ × V₂\n• **قانون الغاز المثالي:** P × V = n × R × T\n• **قانون بويل (ثبات الحرارة):** P₁·V₁ = P₂·V₂\n• **قانون شارل (ثبات الضغط):** V₁ / T₁ = V₂ / T₂\n• **الأس الهيدروجيني:** pH = -log[H⁺]  (أقل من 7 حمضي، 7 متعادل، أكبر من 7 قاعدي)`;
+      }
+      // Focused answer: Pythagorean theorem / unknown side of right triangle (NO unrelated shapes dump!)
+      if (q.includes('فيثاغورس') || q.includes('وتر') || (q.includes('مثلث') && (q.includes('مجهول') || q.includes('ضلع') || q.includes('قائم') || q.includes('طريق') || q.includes('حساب')))) {
+        return `طريقة حساب الضلع المجهول في المثلث القائم (**نظرية فيثاغورس**) 📐:\n\nالقانون الأساسي: **c² = a² + b²**\n(حيث **c** هو الوتر أطول ضلع، و **a, b** هما ضلعا الزاوية القائمة)\n\n• **لو عايز تحسب الوتر (c):**\n  **c = √(a² + b²)**\n• **لو عايز تحسب ضلع قائم مجهول (a):**\n  **a = √(c² - b²)**\n\n**مثال سريع:** لو الضلعين ` + "`3` و `4`" + `:\nc = √(3² + 4²) = √(9 + 16) = √25 = **5** ✅`;
+      }
+
+      // Focused answer: Circle only
+      if (q.includes('دائر') && !q.includes('هندس') && !q.includes('مساحات')) {
+        return `قوانين **الدائرة** فقط ⭕:\n• المساحة = **π × نق²**\n• المحيط = **2 × π × نق**\n(حيث π ≈ 3.1416، و «نق» هو نصف القطر). جرّب: «مساحة دائرة نصف قطرها 7».`;
+      }
+
+      // General Geometry cheat sheet ONLY when user asks broadly
+      if (q.includes('هندس') || q.includes('مساحات') || q.includes('حجوم') || (q.includes('مساح') || q.includes('محيط') || q.includes('حجم') || q.includes('اسطوان') || q.includes('كرة'))) {
+        return `أهم قوانين الهندسة والمساحات والحجوم 📐:\n\n• **المربع:** المساحة = س² | المحيط = 4س\n• **المستطيل:** المساحة = الطول × العرض | المحيط = 2(الطول + العرض)\n• **المثلث:** المساحة = ½ × القاعدة × الارتفاع\n• **فيثاغورس (المثلث القائم):** c² = a² + b²\n• **الدائرة:** المساحة = π × نق² | المحيط = 2 × π × نق\n• **شبه المنحرف:** المساحة = ½ × (القاعدة1 + القاعدة2) × الارتفاع\n• **المكعب:** الحجم = س³ | **الكرة:** الحجم = (4/3)π نق³\n• **الأسطوانة:** الحجم = π نق² ع | **المخروط:** الحجم = (1/3)π نق² ع\n\nجرّب تكتبلي مثلاً: «مساحة دائرة نصف قطرها 7» وهحسبهالك فوراً!`;
+      }
+      if (q.includes('مثلثات') || q.includes('جا ') || q.includes('جتا') || q.includes('ظا') || q.includes('sin') || q.includes('cos') || q.includes('tan')) {
+        return `قوانين حساب المثلثات 📊:\n\n• **النسب الأساسية:**\n  - sin(θ) = المقابل / الوتر\n  - cos(θ) = المجاور / الوتر\n  - tan(θ) = المقابل / المجاور = sin(θ) / cos(θ)\n• **المتطابقة الذهبية:** sin²(θ) + cos²(θ) = 1\n• **أشهر الزوايا:**\n  - 30°: sin = 0.5 | cos = √3/2 | tan = 1/√3\n  - 45°: sin = √2/2 | cos = √2/2 | tan = 1\n  - 60°: sin = √3/2 | cos = 0.5 | tan = √3\n• **قانون الجيوب:** a/sinA = b/sinB = c/sinC\n• **قانون جيب التمام:** c² = a² + b² - 2ab·cosC\n\nجرّب تكتب: «sin(30)» أو «cos(60)»!`;
+      }
+      if (q.includes('تربيع') || q.includes('جبر') || q.includes('القانون العام') || q.includes('لوغاريتم') || q.includes('تفاضل') || q.includes('تكامل') || q.includes('مشتق') || q.includes('رياض')) {
+        return `قوانين الجبر والتفاضل والتكامل والرياضيات 🧮:\n\n• **القانون العام للمعادلة التربيعية (ax² + bx + c = 0):**\n  x = (-b ± √(b² - 4ac)) / 2a\n• **المتطابقات الشهيرة:**\n  - (a + b)² = a² + 2ab + b²\n  - (a - b)² = a² - 2ab + b²\n  - a² - b² = (a - b)(a + b)\n• **القوى:** aᵐ × aⁿ = aᵐ⁺ⁿ | (aᵐ)ⁿ = aᵐⁿ | a⁰ = 1\n• **اللوغاريتمات:** log(xy) = logx + logy | log(xⁿ) = n·logx\n• **التفاضل (المشتقات):**\n  - d/dx (xⁿ) = n·xⁿ⁻¹  |  d/dx (sin x) = cos x  |  d/dx (eˣ) = eˣ\n• **التكامل الأساسي:** ∫ xⁿ dx = xⁿ⁺¹ / (n + 1) + C  (n ≠ -1)`;
+      }
+      if (q.includes('احصا') || q.includes('إحصا') || q.includes('احتمال') || q.includes('متوسط') || q.includes('وسيط')) {
+        return `قوانين الإحصاء والاحتمالات 📈:\n\n• **المتوسط الحسابي:** مجموع القيم ÷ عددها\n• **الوسيط:** القيمة اللي في النص بعد ترتيب البيانات\n• **المنوال:** القيمة الأكثر تكراراً\n• **المدى:** أكبر قيمة - أصغر قيمة\n• **الاحتمال:** عدد الحالات الممكنة للحدث ÷ إجمالي الحالات\n• **التباديل:** nPr = n! / (n-r)! | **التوافيق:** nCr = n! / (r!(n-r)!)`;
+      }
+
+      // ===== 1. LAWS & LEGAL KNOWLEDGE =====
+      if (q.includes('عمل') || q.includes('شغل') || q.includes('مرتب') || q.includes('إجاز') || q.includes('اجاز') || q.includes('فصل تعسفي') || q.includes('مكافأ') || q.includes('استقال') || q.includes('تأمين')) {
+        aiLastTopic = 'labor_law';
+        return aiWrap(`مبادئ قانون العمل وحقوق الموظف (بشكل عام في مصر وأغلب الدول العربية):\n\n1. **ساعات العمل:** الأصل 8 ساعات يومياً (48 ساعة أسبوعياً كحد أقصى بدون راحة)، وأي ساعات إضافية لها أجر إضافي.\n2. **الإجازات السنوية:** الموظف يستحق إجازة سنوية مدفوعة الأجر (غالباً 21 يوماً بعد سنة خدمة، وتزيد مع السنوات الطويلة أو بعد سن الخمسين).\n3. **الإجازة المرضية:** بتتحسب بتقرير طبي رسمي مع تعويض جزئي أو كامل للأجر حسب المدة.\n4. **عقد العمل:** لازم تكون نسختك معاك مكتوبة فيها الراتب، المسمى الوظيفي، والمدة، وأول 3 شهور عادة بتكون فترة اختبار واحدة بس.\n5. **الفصل التعسفي:** صاحب العمل ما ينفعش يفصلك فجأة من غير سبب مشروع وتحقيق؛ ولو حصل ده بيكون ليك حق التعويض عن كل سنة خدمة.`, true);
+      }
+      if (q.includes('إيجار') || q.includes('ايجار') || q.includes('مستأجر') || q.includes('مستاجر') || q.includes('مالك') || q.includes('شقة') || q.includes('شقه') || q.includes('عقد بيع')) {
+        aiLastTopic = 'civil_law';
+        return aiWrap(`أهم نقاط قانون الإيجار والعقود المدنية:\n\n1. **عقد الإيجار الجديد (المحدد المدة):** لازم يتكتب فيه المدة، قيمة الإيجار، نسبة الزيادة السنوية، قيمة التأمين، ومواعيد السداد. لا يجوز طرد المستأجر قبل نهاية المدة طول ما هو بيدفع الإيجار ومش بيضر بالعين.\n2. **إيصال الدفع:** احتفظ دايماً بإيصالات الإيجار أو تحويلات البنك كدليل رسمي.\n3. **الإصلاحات:** الإصلاحات البسيطة اليومية غالباً على المستأجر، والأساسية/الهيكلية (زي عيوب المبنى) على المالك.\n4. **عقد البيع:** اتأكد من تسلسل الملكية، والتأكد إن مفيش رهن أو نزاع، والأفضل توثيقه أو تسجيله في الشهر العقاري لحماية حقك بالكامل.\n5. **الشرط الجزائي:** لو العقد فيه بند بيحدد تعويض عند الإخلال، لازم يكون متفق عليه ومكتوب بوضوح.`, true);
+      }
+      if (q.includes('جرائم إلكتروني') || q.includes('ابتزاز') || q.includes('هاكر') || q.includes('تشهير') || q.includes('سب') || q.includes('قذف') || q.includes('انترنت') || q.includes('إنترنت') || q.includes('خصوصي') || q.includes('تهديد')) {
+        aiLastTopic = 'cyber_law';
+        return aiWrap(`قانون الجرائم الإلكترونية وحمايتك على الإنترنت:\n\n1. **الابتزاز أو التهديد:** جريمة يعاقب عليها القانون بالحبس والغرامة، سواء كان بنشر صور أو محادثات أو معلومات خاصة.\n2. **السب والقذف والتشهير:** نشر اتهامات أو شتائم على السوشيال ميديا أو الواتساب جريمة جنائية كاملة الأركان.\n3. **انتحال الشخصية والاختراق:** عمل حساب مزيف باسم شخص تاني أو سرقة حسابه أو اختراق جهازه جريمة يعاقب عليها القانون.\n4. **تعمل إيه لو حصلتلك مشكلة؟** احتفظ بلقطات شاشة (Screenshots) واضحة للحساب والرابط والرسائل، ماتمسحش المحادثة، وقدّم بلاغ رسمي في مباحث الإنترنت أو الشرطة.`, true);
+      }
+      if (q.includes('مستهلك') || q.includes('استرجاع') || q.includes('استبدال') || q.includes('ضمان') || q.includes('نصب') || q.includes('متجر') || q.includes('فاتور')) {
+        aiLastTopic = 'consumer_law';
+        return aiWrap(`قانون حماية المستهلك وحقوقك في الشراء:\n\n1. **الفاتورة حقك:** البائع ملزم يديك فاتورة ضريبية/رسمية فيها اسم المنتج والسعر وتاريخ الشراء.\n2. **الاسترجاع والاستبدال:** في أغلب القوانين العربية (مثل مصر)، للمستهلك حق استبدال أو استرجاع السلعة خلال 14 يوماً بشرط تكون بحالتها الأصلية، وخلال 30 يوماً لو فيها عيب صناعة!\n3. **التسوق أونلاين:** لازم السعر يكون شامل واضح بدون مصاريف مخفية، والوصف مطابق للواقع.\n4. **الضمان:** لو جهاز فيه عيب خلال فترة الضمان، الشركة ملزمة تصلّحه أو تبدّله بدون تكلفة على العيب المصنعي.\n5. **الشكوى:** احتفظ بالفاتورة والمحادثات وقدّم شكوى لجهاز حماية المستهلك الرسمي في بلدك.`, true);
+      }
+      if (q.includes('مرور') || q.includes('مخالف') || q.includes('رخص') || q.includes('حزام') || q.includes('رادار') || q.includes('حادث')) {
+        aiLastTopic = 'traffic_law';
+        return aiWrap(`أهم قواعد قانون المرور والمخالفات:\n\n1. **الرخص:** القيادة بدون رخصة سارية أو برخصة منتهية مخالفة قانونية وقد تصل لغرامة وسحب أو حجز.\n2. **الأمان:** ربط حزام الأمان، عدم استخدام الهاتف باليد أثناء القيادة، والالتزام بالسرعة المقررة على الطريق.\n3. **عكس الاتجاه والقيادة المتهورة:** من أشد المخالفات المرورية وعقوباتها مغلظة لأنها بتهدد حياة الناس.\n4. **في حالة حادث لا قدر الله:** تأكد أولاً من سلامة الأشخاص، اطلب الإسعاف/الشرطة، وصوّر المشهد قبل تحريك السيارات لو آمن، واعمل محضر رسمي لحفظ حقك مع التأمين.`, true);
+      }
+      if (q.includes('طلاق') || q.includes('خلع') || q.includes('زواج') || q.includes('نفق') || q.includes('حضان') || q.includes('رؤي') || q.includes('ميراث') || q.includes('أحوال شخصي') || q.includes('اسر')) {
+        aiLastTopic = 'family_law';
+        return aiWrap(`مبادئ قانون الأحوال الشخصية والأسرة:\n\n1. **الزواج:** عقد شرعي وقانوني موثق يثبت حقوق الزوجين والأبناء.\n2. **النفقة:** نفقة الزوجة والأبناء واجبة على الزوج/الأب حسب يساره (مأكل، ملبس، مسكن، تعليم، وعلاج).\n3. **الحضانة:** مصلحة الطفل الفضلى هي الأساس دايماً، والأم غالباً لها الأولوية في الحضانة مع حق الطرف التاني في الرؤية المنظمة.\n4. **الطلاق والخلع:** الطلاق يضمن حقوق الزوجة المالية (مؤخر الصداق، نفقة العدة، المتعة)، بينما الخلع يكون بتنازل الزوجة عن حقوقها المالية مقابل إنهاء الزواج بحكم قضائي.\n5. **الميراث:** يوزَّع وفق الأنصبة الشرعية والقانونية المحددة (الزوج/الزوجة، الأبناء، الوالدين، والإخوة عند الاستحقاق) وبعد سداد الديون وتنفيذ الوصية القانونية.`, true);
+      }
+      if (q.includes('شرك') || q.includes('ضريب') || q.includes('سجل تجاري') || q.includes('استثمار') || q.includes('تأسيس') || q.includes('مشروع قانون')) {
+        aiLastTopic = 'business_law';
+        return aiWrap(`أساسيات قانون الشركات والعمل الحر:\n\n1. **أشكال الشركات:** منشأة فردية، شركة تضامن، شركة ذات مسؤولية محدودة (ذ.م.م — وهي الأكثر أماناً لأنها تفصل أموالك الشخصية عن ديون الشركة)، وشركة مساهمة.\n2. **الخطوات الأساسية:** تحديد النشاط، عقد التأسيس، استخراج السجل التجاري، البطاقة الضريبية، وفتح حساب بنكي باسم الشركة.\n3. **الضرائب:** فيه ضريبة دخل على الأرباح الصافية، وقد تطبق ضريبة قيمة مضافة حسب حجم المبيعات السنوي ونوع النشاط.\n4. **العقود:** اعمل عقد واضح مع كل عميل أو شريك فيه: المطلوب، الجدول الزمني، الدفعات، وحقوق الملكية الفكرية.`, true);
+      }
+      const isSciOrFollowUp = /جاذبي|حرك|فيزيا|كيميا|رياض|نيوتن|أينشتاين|اينشتاين|فيثاغورس|أوم|اوم|بويل|شارل|كهرب|مغناطيس|طاق|سرع|عجل|كتل|حرار|ضوء|ذرة|فلك|كوكب|اكتشف|اخترع|ابتكر|توصل|نظرية|نظري[ةه]/.test(q) || (aiLastEntity && /قانون|قوانين/.test(q));
+      const hasExplicitLegalTerm = /جنائي|جريم|دفاع شرعي|براء|توقيف|محكم|عقوب|دستور|قاضي|نياب|حبس|قانون مدني|قانون جنائي|حقوق الانسان|حقوق الإنسان/.test(q);
+      if (!isSciOrFollowUp && hasExplicitLegalTerm) {
+        aiLastTopic = 'general_law';
+        return aiWrap(`أهم القواعد والمبادئ اللي بتحكم أغلب القوانين في العالم:\n\n1. **المتهم بريء حتى تثبت إدانته:** عبء الإثبات على جهة الاتهام مش على الشخص.\n2. **لا جريمة ولا عقوبة إلا بنص:** مفيش شخص يتعاقب على فعل غير مجرَّم بنص قانوني واضح وقت ارتكابه.\n3. **أنواع الجرائم الجنائية:** مخالفات (بسيطة وغرامتها خفيفة)، جنح (متوسطة)، وجنايات (خطيرة وعقوباتها مشددة).\n4. **الدفاع الشرعي:** يحق للشخص الدفاع عن نفسه أو ماله أو غيره ضد خطر حال وغير مشروع، لكن **بالتناسب** مع حجم الاعتداء.\n5. **الحق في محامي والصمت:** أي شخص تحت التحقيق من حقه حضور محامي للدفاع عنه.\n\nقولّي تحديداً بتسأل عن أي نوع قانون (عمل، إيجار، مرور، إنترنت، أسرة، عقود، شركات...) وأنا هشرحلك بالتفصيل!`, true);
+      }
+
+      // ===== 2. GENERAL KNOWLEDGE ("كل حاجة") =====
+      if (q.includes('برمج') || q.includes('كود') || q.includes('بايثون') || q.includes('جافا') || q.includes('html') || q.includes('تطبيق')) {
+        return `عالم البرمجة والتطبيقات:\n• عشان تبدأ تعمل مواقع: اتعلم **HTML** (الهيكل)، **CSS** (التصميم والألوان)، و **JavaScript** (الحركة والتفاعل).\n• عشان تطبيقات موبايل: **Flutter** (Dart) أو **React Native** هما الأسرع لأنك بتكتب كود واحد يشتغل على أندرويد وآيفون.\n• عشان ذكاء اصطناعي وتحليل بيانات: **Python** هي رقم 1 بدون منافس.\nتحب أكتبلك مثال كود بسيط أو أعملك خطة تعلم في 30 يوم؟ 💻`;
+      }
+      if (q.includes('تاريخ') || q.includes('مصر') || q.includes('فراعن') || q.includes('أهرام') || q.includes('اهرام') || q.includes('توت')) {
+        return `لمحة تاريخية ممتعة:\nالحضارة المصرية القديمة استمرت أكتر من **3000 سنة**! الهرم الأكبر في الجيزة اتبنى من حوالي 4500 سنة كقبر للملك خوفو، وكان أطول مبنى من صنع الإنسان على وجه الأرض لحوالي 3800 سنة.\nمعلومة زيادة: المصريين القدماء هما من أوائل الشعوب اللي اخترعت التقويم الشمسي (365 يوم) وورق البردي وأنظمة الطب والهندسة المتقدمة. 🏺`;
+      }
+      if (q.includes('فضاء') || q.includes('كوكب') || q.includes('شمس') || q.includes('قمر') || q.includes('نجوم') || q.includes('علوم') || q.includes('فيزياء')) {
+        return `معلومات علمية مدهشة:\n• ضوء الشمس بياخد حوالي **8 دقايق و20 ثانية** عشان يوصل للأرض!\n• يوم واحد على كوكب الزهرة أطول من سنته كلها لأنه بيدور حوالين نفسه ببطء شديد جداً.\n• المية السخنة ساعات بتتجمد أسرع من الباردة في ظروف معينة — ودي ظاهرة معروفة باسم **تأثير مبيمبا**.\nلو عايز تسأل في أي نظرية علمية أو فلكية، قولّي! 🚀`;
+      }
+      if (q.includes('صحة') || q.includes('صح') || q.includes('نوم') || q.includes('ميه') || q.includes('ماء') || q.includes('تمرين') || q.includes('رجيم') || q.includes('دايت') || q.includes('أكل')) {
+        return `أساسيات الصحة والطاقة اليومية:\n1. **النوم:** من 7 لـ 9 ساعات يومياً في مواعيد ثابتة بيرفع تركيزك ومناعتك بشكل كبير.\n2. **المية:** اشرب مية بانتظام طول اليوم (خصوصاً الصبح وأثناء الشغل).\n3. **الحركة:** حتى لو مشي 25-30 دقيقة يومياً بيفرق جداً في النفسية وصحة القلب.\n4. **الأكل:** قلل السكر المضاف والمقليات، وركز على البروتين والخضار والألياف.\n(ملحوظة: لو في عرض صحي شخصي أو أدوية، الأفضل دايماً تستشير دكتور متخصص).`;
+      }
+      if (q.includes('فلوس') || q.includes('ادخار') || q.includes('استثمار') || q.includes('تضخم') || q.includes('ذهب') || q.includes('ميزاني') || q.includes('مشروع')) {
+        return `قواعد ذكية للفلوس والمشاريع:\n• **قاعدة 50/30/20:** 50% لاحتياجاتك الأساسية، 30% للرفاهية، و20% للادخار والاستثمار.\n• **صندوق الطوارئ:** حاول يبقى معاك دايماً مبلغ يكفي مصاريف 3 لـ 6 شهور للظروف المفاجئة.\n• **أفكار مشاريع صغيرة:** متجر أونلاين متخصص، تقديم خدمات تصميم/مونتاج/برمجة، محتوى تعليمي، أو كافيه/منتجات منزلية بطابع مميز.\n• دايماً ابدأ صغير، اختبر السوق، وكبّر بعد ما تتأكد من الطلب! 💡`;
+      }
+      if (q.includes('مذاكر') || q.includes('دراسة') || q.includes('امتحان') || q.includes('تركيز') || q.includes('تنظيم الوقت')) {
+        return `أقوى طريقة للمذاكرة بتركيز عالي:\n1. **طريقة بومودورو:** ذاكر 25 دقيقة بتركيز كامل، بعدين راحة 5 دقايق (وبعد 4 جولات خد راحة 15-20 دقيقة).\n2. **الاسترجاع النشط:** اقفل الكتاب وحاول تشرح الفكرة بصوت عالي كأنك بتدرّسها لحد تاني — دي بتثبّت المعلومة 3 أضعاف.\n3. **ابعد الموبايل:** حطه في أوضة تانية أو وضع الصامت.\nتحب أعملك جدول مذاكرة لمادة معينة؟ 📚`;
+      }
+      if (q.includes('نكت') || q.includes('ضحك')) {
+        const jokes = [
+          'مرة واحد راح للدكتور قاله: كل ما أشرب شاي عيني بتوجعني.. الدكتور قاله: طلّع المعلقة من الكوباية يا بني! 😂',
+          'واحد بيقول لصاحبه: نفسي أشتري ساعة بتقول الوقت.. صاحبه قاله: ليه؟ هي ساعتك الحالية بتسألك عن أحوالك؟ 😅',
+          'مرة مبرمج مراته قالتله: روح البقالة وهات كيلو لبن، ولو فيه بيض هات 6. رجع بـ 6 كيلو لبن عشان لقى فيه بيض! 🤓',
+          'واحد بيسأل صاحبه: إيه الفرق بين المصيبة والكارثة؟ قاله: لو مراتك وقعت في البحر دي مصيبة.. لو بتعرف تعوم دي كارثة! (بهزر طبعاً 😄)'
+        ];
+        return jokes[Math.floor(Math.random() * jokes.length)] + '\nعايز واحدة تانية؟';
+      }
+      if (q.includes('فزور') || q.includes('لغز')) {
+        const riddles = [
+          'فزورة: حاجة بتشوف كل حاجة بس معندهاش عيون؟ 🤔 ... الإجابة: المراية!',
+          'لغز: إيه الشيء اللي كل ما تاخد منه بيكبر؟ 🕳️ ... الإجابة: الحفرة!',
+          'فزورة: بيتكلم كل لغات العالم بس معندوش لسان؟ ... الإجابة: صدى الصوت!'
+        ];
+        return riddles[Math.floor(Math.random() * riddles.length)];
+      }
+      if (q.includes('معلوم')) {
+        const facts = [
+          'معلومة عامة: الأخطبوط عنده **3 قلوب** ودمه لونه أزرق! 🐙',
+          'معلومة عامة: العسل الطبيعي هو تقريباً الطعام الوحيد اللي **مش بيبوظ أبداً** لو اتحفظ كويس؛ لقوا عسل صالح في مقابر فرعونية عمره آلاف السنين! 🍯',
+          'معلومة عامة: الدماغ البشري بيمثل 2% بس من وزن الجسم لكنه بيستهلك حوالي **20% من طاقة الجسم**! 🧠',
+          'معلومة عامة: اليابان بتتكوّن من أكتر من 14 ألف جزيرة، وأغلب مساحتها جبال. 🗾'
+        ];
+        return facts[Math.floor(Math.random() * facts.length)];
+      }
+      if (q.includes('خروج') || q.includes('نخرج') || q.includes('سفر')) {
+        return `أفكار خروجات وسفر حلوة:\n• **لو في مصر:** غروب على كورنيش الزمالك، جولة في المعز والحسين بالليل، كافيهات المعادي الهادية، أو سفاري دهب/سيوة/الفيوم.\n• **لو بتخطط لسفر برا:** دبي (عصرية وسريعة)، إسطنبول (تاريخ وأكل)، أو طوكيو (تكنولوجيا وتنظيم وثقافة مذهلة).\nقولّي ميزانيتك والمود اللي عايزه وهرتبلك خطة! 🌍`;
+      }
+      if (q.includes('نصيح') || q.includes('حكم')) {
+        return `نصيحة اليوم: ركّز على الاستمرارية مش الكمال. خطوة صغيرة واحدة كل يوم لمدة سنة هتوصّلك لمكان ما كنتش تتخيل توصل له أبداً! 🚀`;
+      }
+      if (q.includes('ساع') || q.includes('كام') || q.includes('تاريخ') || q.includes('الوقت')) {
+        const now = new Date();
+        return `دلوقتي الساعة **${now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}** — بتاريخ **${now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}**.`;
+      }
+      if (q.includes('لعب') || q.includes('العاب') || q.includes('ألعاب')) {
+        return 'افتح تبويب «الألعاب» فوق (أو تحت لو على الموبايل) وهتلاقي 4 ألعاب شغالة فوراً: إكس أو (ضد AI أو لاعبين)، حجر ورقة مقص، لعبة الذاكرة، وخمّن الرقم! 🎮';
+      }
+      if (q.includes('خريط') || q.includes('صحاب') || q.includes('مكان')) {
+        return 'افتح تبويب «الخريطة» وهتشوف خريطة **العالم كله**: كل صحابك اللي هتضيفهم حول العالم، ومعاك زرار «العالم كله» و«قمر صناعي» وأزرار محادثة ومكالمة مباشرة! 🌍';
+      }
+      if (q.includes('مسح') || q.includes('حذف')) {
+        return 'في «أنا وانت» تقدر تمسح أي رسالة بصمت تام: المس الرسالة (أو مرر الماوس عليها) واضغط أيقونة السلة، وهتختفي تماماً من غير ما يظهر «تم حذف هذه الرسالة»! 🤫';
+      }
+      if (q.includes('ترجم')) {
+        return `أهلاً بيك في الترجمة! ابعتلي الكلمة أو الجملة اللي عايز تترجمها وهحاول أساعدك، مثلاً:\n• "أنا بحب أتعلم" = "I love learning"\n• "إزيك عامل إيه؟" = "How are you doing?"\n• "حقك القانوني" = "Your legal right".`;
+      }
+
+      // Safe math evaluation
+      const mathClean = q.replace(/×/g, '*').replace(/÷/g, '/').replace(/٪/g, '%');
+      if (/^[\d\s\+\-\*\/\(\)\.]+$/.test(mathClean)) {
+        try {
+          const val = Function('"use strict";return (' + mathClean + ')')();
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            return `حسبتهالك بسرعة! 🧮\n**${raw.trim()} = ${val}**`;
+          }
+        } catch (e) {}
+      }
+
+      // Rich conversational fallback
+      if (/مت[ىي]|ولد|اتولد|توفي|مات|تاريخ/.test(q)) {
+        return `حاولت أجيبلك تاريخ "${raw.replace(/@ai/ig, '').trim()}" من ويكيبيديا بس البحث ما رجّعش نتيجة مطابقة دلوقتي. جرّب تكتب اسم الشخصية بس (مثلاً: «نيكولا تسلا») أو اربط مفتاح **Gemini** من فوق عشان أديك الإجابة الفورية! 🌐`;
+      }
+      return `ما لقتش نتيجة دقيقة كفاية عن "${raw.replace(/@ai/ig, '').trim()}" دلوقتي ${name}. جرّب تكتب اسم الموضوع أو الشخصية بشكل أوضح، أو اربط مفتاح **Gemini** من فوق عشان أجاوبك على أي سؤال بالتفصيل!`;
+    }
+
+    function nowTimeStr() {
+      return new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function getChat(id) {
+      return chats.find(c => c.id === id);
+    }
+
+    function renderAvatar(chat, sizeClass = 'w-10 h-10', textClass = 'text-base') {
+      if (chat.isAI) {
+        return `<div class="ai-ring ai-ring-spin ${sizeClass} shrink-0 flex items-center justify-center">
+          <div class="w-full h-full rounded-full bg-[#0f172a] flex items-center justify-center ${textClass}">${chat.avatar}</div>
+        </div>`;
+      }
+      return `<div class="relative ${sizeClass} shrink-0">
+        <div class="w-full h-full rounded-full bg-gradient-to-br ${chat.gradient} flex items-center justify-center font-bold text-white ${textClass}">${chat.avatar}</div>
+        ${chat.online ? '<span class="absolute bottom-0 left-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#111827]"></span>' : ''}
+      </div>`;
+    }
+
+    // ---------- RENDER CHAT LIST ----------
+    function renderChatList() {
+      const list = document.getElementById('chatList');
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filtered = chats.filter(c => c.name.toLowerCase().includes(query) || (c.area || '').toLowerCase().includes(query));
+
+      list.innerHTML = filtered.map(c => {
+        const last = c.messages[c.messages.length - 1];
+        const preview = last ? (last.text.length > 36 ? last.text.slice(0, 36) + '…' : last.text) : 'مفيش رسائل حالياً';
+        const time = last ? last.time : '';
+        const isActive = c.id === activeChatId && currentTab === 'chats';
+
+        return `
+          <button data-chat-id="${c.id}" class="chat-item w-full text-right p-2.5 rounded-2xl flex items-center gap-3 transition ${isActive ? 'bg-slate-800/90 border border-slate-700/70' : 'hover:bg-slate-800/50 border border-transparent'}">
+            ${renderAvatar(c, 'w-11 h-11', 'text-lg')}
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-bold truncate flex items-center gap-1.5">
+                  ${c.name}
+                  ${c.isAI ? '<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-violet-500/20 text-violet-300 font-semibold">AI</span>' : ''}
+                </span>
+                <span class="text-[10px] text-slate-500 shrink-0">${time}</span>
+              </div>
+              <p class="text-xs text-slate-400 truncate mt-0.5">${escapeHtml(preview)}</p>
+            </div>
+          </button>
+        `;
+      }).join('') || `<p class="text-center text-xs text-slate-500 py-8">مفيش نتائج مطابقة</p>`;
+
+      list.querySelectorAll('.chat-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeChatId = btn.dataset.chatId;
+          selectedMsgId = null;
+          switchTab('chats');
+          openMobileMain();
+          renderChatList();
+          renderActiveChat();
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
+    }
+
+    function formatMsgText(str) {
+      return escapeHtml(str).replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>');
+    }
+
+    // ---------- RENDER ACTIVE CHAT ----------
+    function renderActiveChat() {
+      const chat = getChat(activeChatId);
+      if (!chat) return;
+
+      document.getElementById('activeAvatarWrap').innerHTML = renderAvatar(chat, 'w-9 h-9', 'text-sm');
+      document.getElementById('activeChatName').textContent = chat.name;
+      document.getElementById('activeChatStatus').textContent = chat.status;
+
+      const locBtn = document.getElementById('headerLocationBtn');
+      locBtn.classList.toggle('hidden', chat.isAI);
+      const aiKeyBtn = document.getElementById('headerAiKeyBtn');
+      if (aiKeyBtn) aiKeyBtn.classList.toggle('hidden', !chat.isAI);
+
+      // AI quick chips
+      const chipsWrap = document.getElementById('aiChips');
+      if (chat.isAI) {
+        const chips = ['كتب النحو', 'أخطاء إملائية شائعة', 'صحح: انشاء الله هاذا صح', 'اشرح تطبيق أنا وانت', 'ابحث عن: الثقب الأسود', 'علوم الفلك والفضاء', 'الجدول الدوري والكيمياء', 'الديناميكا الحرارية', 'علم الوراثة وDNA', 'قوانين نيوتن', 'حل معادلة 1 -5 6', 'قانون العمل', 'قولّي نكتة'];
+        chipsWrap.classList.remove('hidden');
+        chipsWrap.innerHTML = chips.map(ch =>
+          `<button type="button" data-chip="${ch}" class="ai-chip shrink-0 px-3 py-1 rounded-full bg-slate-800/80 hover:bg-violet-600/25 border border-slate-700/70 hover:border-violet-500/40 text-[11px] text-slate-300 transition">${ch}</button>`
+        ).join('');
+        chipsWrap.querySelectorAll('.ai-chip').forEach(btn => {
+          btn.addEventListener('click', () => sendMessage(btn.dataset.chip));
+        });
+      } else {
+        chipsWrap.classList.add('hidden');
+        chipsWrap.innerHTML = '';
+      }
+
+      const container = document.getElementById('messagesContainer');
+      if (chat.messages.length === 0) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center py-16 text-slate-500">
+            <div class="w-12 h-12 rounded-2xl bg-slate-800/60 flex items-center justify-center mb-3">
+              <i data-lucide="message-square" class="w-5 h-5"></i>
+            </div>
+            <p class="text-xs">مفيش رسائل هنا دلوقتي</p>
+            <p class="text-[11px] text-slate-600 mt-1">ابدأ الكلام أو اسأل @AI</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = chat.messages.map(m => {
+        const isMe = m.sender === 'me';
+        const isAI = m.sender === 'ai';
+        const bubbleClass = isMe
+          ? 'theme-bubble-me rounded-2xl rounded-bl-sm'
+          : isAI
+            ? 'theme-bubble-them border border-violet-500/40 rounded-2xl rounded-br-sm'
+            : 'theme-bubble-them rounded-2xl rounded-br-sm';
+
+        return `
+          <div data-msg-id="${m.id}" class="msg-row msg-anim group flex items-end gap-1.5 ${isMe ? 'justify-end' : 'justify-start'} ${selectedMsgId === m.id ? 'selected' : ''}">
+            ${isMe ? `
+              <button data-del-id="${m.id}" title="مسح بدون أثر"
+                class="msg-del-btn opacity-0 pointer-events-none transition p-1.5 rounded-full bg-slate-800/90 hover:bg-rose-600 text-slate-300 hover:text-white shrink-0">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            ` : ''}
+            <div class="max-w-[82%] sm:max-w-[70%] px-3.5 py-2.5 shadow-sm ${bubbleClass} cursor-pointer">
+              ${isAI && !chat.isAI ? '<div class="text-[10px] font-bold text-violet-300 mb-1 flex items-center gap-1">✨ Mate AI</div>' : ''}
+              <p class="text-sm leading-relaxed whitespace-pre-wrap break-words">${formatMsgText(m.text)}</p>
+              <div class="text-[10px] mt-1 ${isMe ? 'text-blue-100/75 text-left' : 'text-slate-400 text-left'}">${m.time}</div>
+            </div>
+            ${!isMe ? `
+              <button data-del-id="${m.id}" title="مسح بدون أثر"
+                class="msg-del-btn opacity-0 pointer-events-none transition p-1.5 rounded-full bg-slate-800/90 hover:bg-rose-600 text-slate-300 hover:text-white shrink-0">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      // Attach tap-to-reveal (mobile) and silent delete handlers
+      container.querySelectorAll('.msg-row').forEach(row => {
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('.msg-del-btn')) return;
+          const id = row.dataset.msgId;
+          selectedMsgId = selectedMsgId === id ? null : id;
+          container.querySelectorAll('.msg-row').forEach(r => r.classList.toggle('selected', r.dataset.msgId === selectedMsgId));
+        });
+      });
+
+      container.querySelectorAll('.msg-del-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteMessageSilently(btn.dataset.delId);
+        });
+      });
+
+      container.scrollTop = container.scrollHeight;
+      lucide.createIcons();
+    }
+
+    // Silent delete: removes message completely with NO "This message was deleted" trace!
+    function deleteMessageSilently(msgId) {
+      const chat = getChat(activeChatId);
+      if (!chat) return;
+      chat.messages = chat.messages.filter(m => m.id !== msgId);
+      selectedMsgId = null;
+      playTone(320, 0.06, 'triangle', 0.05);
+      saveChatsState();
+      renderActiveChat();
+      renderChatList();
+    }
+
+    function sendMessage(textRaw) {
+      const text = textRaw.trim();
+      if (!text) return;
+      const chat = getChat(activeChatId);
+      if (!chat) return;
+
+      chat.messages.push({
+        id: 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        sender: 'me',
+        text,
+        time: nowTimeStr()
+      });
+      playTone(540, 0.05, 'sine', 0.05);
+      saveChatsState();
+      renderActiveChat();
+      renderChatList();
+
+      const mentionsAI = /@ai/i.test(text);
+      if (chat.isAI || mentionsAI) {
+        showTyping('Mate AI بيفكر');
+        respondWithMateAI(chat, text);
+      } else {
+        showTyping(chat.name + ' بيكتب');
+        setTimeout(() => {
+          hideTyping();
+          const pool = (Array.isArray(chat.replies) && chat.replies.length) ? chat.replies : ['تم استلام رسالتك محلياً (للمحادثة الحية بين موبايلين، التطبيق محتاج ربط سيرفر سحابي زي Firebase).'];
+          const reply = pool[Math.floor(Math.random() * pool.length)];
+          chat.messages.push({
+            id: 'm-r-' + Date.now(),
+            sender: 'them',
+            text: reply,
+            time: nowTimeStr()
+          });
+          playTone(480, 0.06, 'sine', 0.04);
+          saveChatsState();
+          if (activeChatId === chat.id) renderActiveChat();
+          renderChatList();
+        }, 850);
+      }
+    }
+
+    function showTyping(label) {
+      document.getElementById('typingWho').textContent = label;
+      document.getElementById('typingBar').classList.remove('hidden');
+    }
+    function hideTyping() {
+      document.getElementById('typingBar').classList.add('hidden');
+    }
+
+    // ---------- NAVIGATION & TABS ----------
+    function updateMobileNavVisibility() {
+      const nav = document.getElementById('mobileNav');
+      if (!nav) return;
+      const inMobileChat = window.innerWidth < 768
+        && currentTab === 'chats'
+        && !document.getElementById('mainArea').classList.contains('hidden');
+      nav.classList.toggle('hidden', inMobileChat);
+    }
+
+    function openMobileMain() {
+      if (window.innerWidth < 768) {
+        document.getElementById('sidebar').classList.add('hidden');
+        document.getElementById('mainArea').classList.remove('hidden');
+        document.getElementById('mainArea').classList.add('flex');
+      }
+      updateMobileNavVisibility();
+    }
+
+    function backToMobileSidebar() {
+      if (window.innerWidth < 768) {
+        document.getElementById('mainArea').classList.add('hidden');
+        document.getElementById('mainArea').classList.remove('flex');
+        document.getElementById('sidebar').classList.remove('hidden');
+      }
+      updateMobileNavVisibility();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['chats', 'map', 'games'].forEach(t => {
+        const el = document.getElementById('view-' + t);
+        if (t === tab) {
+          el.classList.remove('hidden');
+          el.classList.add('flex');
+        } else {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isCurrent = btn.dataset.tab === tab;
+        if (btn.closest('#mobileNav')) {
+          btn.classList.toggle('text-blue-400', isCurrent);
+          btn.classList.toggle('text-slate-400', !isCurrent);
+        } else {
+          btn.classList.toggle('bg-blue-600/20', isCurrent);
+          btn.classList.toggle('text-blue-400', isCurrent);
+          btn.classList.toggle('border-blue-500/30', isCurrent);
+          btn.classList.toggle('text-slate-400', !isCurrent);
+          btn.classList.toggle('border-transparent', !isCurrent);
+        }
+      });
+
+      if (tab === 'map' || tab === 'games') {
+        openMobileMain();
+      }
+      if (tab === 'map') {
+        setTimeout(() => {
+          initMap();
+          if (mapInstance) mapInstance.invalidateSize();
+        }, 60);
+      }
+      updateMobileNavVisibility();
+      renderChatList();
+    }
+
+    // ---------- LEAFLET MAP (Keyless ArcGIS Tiles) ----------
+    let mapInstance = null;
+    let currentLayer = null;
+    let isSatellite = false;
+    let friendMarkers = {};
+
+    const STREET_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+    const SAT_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+
+    function initMap() {
+      if (mapInstance) return;
+      mapInstance = L.map('friendsMap', { zoomControl: true, minZoom: 2, maxZoom: 18, worldCopyJump: true }).setView([25, 35], 2);
+      currentLayer = L.tileLayer(STREET_TILES, {
+        maxZoom: 18,
+        attribution: 'Tiles © Esri'
+      }).addTo(mapInstance);
+
+      // User marker
+      const meIcon = L.divIcon({
+        className: '',
+        html: `<div class="friend-marker" style="width:40px;height:40px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff;font-size:13px;">أنت<span class="friend-marker-dot" style="background:#38bdf8;"></span></div>`,
+        iconSize: [40, 40],
+        iconAnchor: [20, 20]
+      });
+      L.marker([USER_LOC.lat, USER_LOC.lng], { icon: meIcon })
+        .addTo(mapInstance)
+        .bindPopup(`<div dir="rtl" class="text-right"><strong class="text-sm">${USER_LOC.label}</strong><p class="text-xs text-slate-400 mt-1">موقعك الحالي</p></div>`);
+
+      renderMapMarkers();
+      renderMapFriendsStrip();
+    }
+
+    function renderMapMarkers() {
+      if (!mapInstance) return;
+      Object.values(friendMarkers).forEach(m => mapInstance.removeLayer(m));
+      friendMarkers = {};
+
+      chats.filter(c => !c.isAI).forEach(f => {
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="friend-marker" style="width:42px;height:42px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;">${f.avatar}<span class="friend-marker-dot"></span></div>`,
+          iconSize: [42, 42],
+          iconAnchor: [21, 21]
+        });
+
+        const popupHtml = `
+          <div dir="rtl" class="text-right min-w-[165px]">
+            <div class="font-bold text-sm">${f.name}</div>
+            <div class="text-xs text-sky-400 mt-0.5">📍 ${f.area}</div>
+            <div class="flex items-center gap-1.5 mt-2.5">
+              <button onclick="window.openFriendFromMap('${f.id}')" class="flex-1 px-2 py-1.5 rounded-lg bg-blue-600 text-white text-[11px] font-semibold">محادثة</button>
+              <button onclick="window.callFriendFromMap('${f.id}','voice')" class="px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">صوت</button>
+              <button onclick="window.callFriendFromMap('${f.id}','video')" class="px-2 py-1.5 rounded-lg bg-violet-600 text-white text-[11px] font-semibold">فيديو</button>
+            </div>
+          </div>
+        `;
+        friendMarkers[f.id] = L.marker([f.lat, f.lng], { icon }).addTo(mapInstance).bindPopup(popupHtml);
+      });
+    }
+
+    function renderMapFriendsStrip() {
+      const strip = document.getElementById('mapFriendsStrip');
+      const friends = chats.filter(c => !c.isAI);
+      if (!friends.length) {
+        strip.innerHTML = `<div class="text-xs text-slate-400 py-1.5 flex items-center gap-2"><span>مفيش صحاب مضافين لسه — اضغط زر «إضافة صديق» فوق في قائمة المحادثات عشان يظهروا على خريطة العالم!</span></div>`;
+        return;
+      }
+      strip.innerHTML = friends.map(f => `
+        <button data-focus-id="${f.id}" class="map-focus-btn shrink-0 flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 transition text-right">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br ${f.gradient} flex items-center justify-center font-bold text-xs text-white">${f.avatar}</div>
+          <div>
+            <div class="text-xs font-bold leading-none">${f.name}</div>
+            <div class="text-[10px] text-sky-400 mt-1">${f.area}</div>
+          </div>
+        </button>
+      `).join('');
+
+      strip.querySelectorAll('.map-focus-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const f = getChat(btn.dataset.focusId);
+          if (f && mapInstance && friendMarkers[f.id]) {
+            mapInstance.flyTo([f.lat, f.lng], 8, { duration: 0.8 });
+            friendMarkers[f.id].openPopup();
+          }
+        });
+      });
+    }
+
+    window.openFriendFromMap = function(id) {
+      activeChatId = id;
+      switchTab('chats');
+      renderActiveChat();
+      renderChatList();
+    };
+    window.callFriendFromMap = function(id, mode) {
+      activeChatId = id;
+      startCall(mode);
+    };
+
+    // ---------- VOICE / VIDEO CALLS ----------
+    let callTimerInt = null;
+    let callConnectTimer = null;
+    let callSeconds = 0;
+    let callMuted = false;
+    let callCamOff = false;
+    let callSpeaker = true;
+    let localStream = null;
+
+    async function startCall(mode) {
+      const chat = getChat(activeChatId);
+      if (!chat) return;
+      const modal = document.getElementById('callModal');
+      const isVideo = mode === 'video';
+
+      document.getElementById('callPeerName').textContent = chat.name;
+      document.getElementById('callStatusText').textContent = 'جاري الاتصال...';
+      document.getElementById('callTimer').textContent = '00:00';
+      document.getElementById('callAvatar').textContent = chat.avatar;
+      document.getElementById('videoPeerAvatar').textContent = chat.avatar;
+      document.getElementById('videoPeerLabel').textContent = chat.isAI ? 'Mate AI — مكالمة فيديو ذكية' : `${chat.name} (محاكاة فيديو)`;
+
+      document.getElementById('callTypeBadge').innerHTML = isVideo
+        ? `<i data-lucide="video" class="w-3 h-3"></i><span>مكالمة فيديو</span>`
+        : `<i data-lucide="phone" class="w-3 h-3"></i><span>مكالمة صوتية</span>`;
+
+      document.getElementById('voiceStage').classList.toggle('hidden', isVideo);
+      document.getElementById('videoStage').classList.toggle('hidden', !isVideo);
+      document.getElementById('callCamBtn').classList.toggle('hidden', !isVideo);
+
+      callMuted = false;
+      callCamOff = false;
+      callSpeaker = true;
+      updateCallButtons();
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+
+      // Ringback tone
+      playTone(440, 0.25, 'sine', 0.06);
+      setTimeout(() => playTone(480, 0.25, 'sine', 0.05), 260);
+
+      // Optional real webcam preview for video calls
+      if (isVideo && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          const vid = document.getElementById('localVideo');
+          vid.srcObject = localStream;
+          vid.classList.remove('hidden');
+          document.getElementById('localVideoFallback').classList.add('hidden');
+        } catch (e) {
+          document.getElementById('localVideo').classList.add('hidden');
+          document.getElementById('localVideoFallback').classList.remove('hidden');
+        }
+      }
+
+      clearTimeout(callConnectTimer);
+      clearInterval(callTimerInt);
+      callSeconds = 0;
+
+      callConnectTimer = setTimeout(() => {
+        document.getElementById('callStatusText').textContent = 'متصل الآن';
+        playTone(620, 0.09, 'sine', 0.06);
+        callTimerInt = setInterval(() => {
+          callSeconds++;
+          const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+          const s = String(callSeconds % 60).padStart(2, '0');
+          document.getElementById('callTimer').textContent = `${m}:${s}`;
+        }, 1000);
+      }, 1400);
+    }
+
+    function updateCallButtons() {
+      const mBtn = document.getElementById('callMuteBtn');
+      mBtn.className = `w-14 h-14 rounded-full flex items-center justify-center transition ${callMuted ? 'bg-rose-500/30 text-rose-300 border border-rose-500/50' : 'bg-slate-800 hover:bg-slate-700'}`;
+      mBtn.innerHTML = `<i data-lucide="${callMuted ? 'mic-off' : 'mic'}" class="w-5 h-5"></i>`;
+
+      const cBtn = document.getElementById('callCamBtn');
+      cBtn.className = `${cBtn.classList.contains('hidden') ? 'hidden ' : ''}w-14 h-14 rounded-full flex items-center justify-center transition ${callCamOff ? 'bg-rose-500/30 text-rose-300 border border-rose-500/50' : 'bg-slate-800 hover:bg-slate-700'}`;
+      cBtn.innerHTML = `<i data-lucide="${callCamOff ? 'video-off' : 'video'}" class="w-5 h-5"></i>`;
+
+      const sBtn = document.getElementById('callSpeakerBtn');
+      sBtn.className = `w-14 h-14 rounded-full flex items-center justify-center transition ${callSpeaker ? 'bg-blue-500/25 text-blue-300 border border-blue-500/40' : 'bg-slate-800 hover:bg-slate-700'}`;
+      lucide.createIcons();
+    }
+
+    function endCall() {
+      clearTimeout(callConnectTimer);
+      clearInterval(callTimerInt);
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+      }
+      document.getElementById('localVideo').srcObject = null;
+      document.getElementById('localVideo').classList.add('hidden');
+      document.getElementById('localVideoFallback').classList.remove('hidden');
+      document.getElementById('callModal').classList.add('hidden');
+      playTone(280, 0.1, 'triangle', 0.06);
+    }
+
+    // ---------- GAMES ----------
+    function switchGame(gName) {
+      ['ttt', 'rps', 'memory', 'guess'].forEach(g => {
+        document.getElementById('game-' + g).classList.toggle('hidden', g !== gName);
+      });
+      document.querySelectorAll('.game-pill').forEach(btn => {
+        const active = btn.dataset.game === gName;
+        btn.className = `game-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition ${active ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`;
+      });
+    }
+
+    // 1. Tic-Tac-Toe
+    let tttBoard = Array(9).fill('');
+    let tttTurn = 'X';
+    let tttOver = false;
+    let tttVsAI = true;
+    let tttScore = { X: 0, O: 0 };
+    const WIN_COMBOS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+    function checkTttWinner(b) {
+      for (const [a, c, d] of WIN_COMBOS) {
+        if (b[a] && b[a] === b[c] && b[a] === b[d]) return { winner: b[a], combo: [a, c, d] };
+      }
+      if (b.every(x => x)) return { winner: 'draw', combo: [] };
+      return null;
+    }
+
+    function renderTtt(winCombo = []) {
+      const el = document.getElementById('tttBoard');
+      el.innerHTML = tttBoard.map((val, i) => {
+        const isWin = winCombo.includes(i);
+        const color = val === 'X' ? 'text-blue-400' : 'text-pink-400';
+        return `<button data-idx="${i}" class="ttt-cell h-20 rounded-2xl bg-slate-900 border ${isWin ? 'border-emerald-400 bg-emerald-500/15' : 'border-slate-800 hover:border-slate-600'} text-3xl font-black ${color} transition active:scale-95">${val}</button>`;
+      }).join('');
+      el.querySelectorAll('.ttt-cell').forEach(btn => {
+        btn.addEventListener('click', () => handleTttMove(Number(btn.dataset.idx)));
+      });
+      document.getElementById('tttScoreX').textContent = tttScore.X;
+      document.getElementById('tttScoreO').textContent = tttScore.O;
+    }
+
+    function handleTttMove(idx) {
+      if (tttOver || tttBoard[idx]) return;
+      tttBoard[idx] = tttTurn;
+      playTone(tttTurn === 'X' ? 520 : 400, 0.06, 'sine', 0.05);
+      const res = checkTttWinner(tttBoard);
+      if (res) return finishTtt(res);
+
+      tttTurn = tttTurn === 'X' ? 'O' : 'X';
+      document.getElementById('tttStatus').textContent = tttTurn === 'X' ? 'دورك: X' : (tttVsAI ? 'Mate AI بيفكر...' : 'دور: O');
+      renderTtt();
+
+      if (tttVsAI && tttTurn === 'O') {
+        setTimeout(() => {
+          const empty = tttBoard.map((v, i) => v === '' ? i : -1).filter(i => i >= 0);
+          if (!empty.length) return;
+          // Try win, else block, else random
+          let pick = empty.find(i => { const t = [...tttBoard]; t[i] = 'O'; return checkTttWinner(t)?.winner === 'O'; });
+          if (pick === undefined) pick = empty.find(i => { const t = [...tttBoard]; t[i] = 'X'; return checkTttWinner(t)?.winner === 'X'; });
+          if (pick === undefined) pick = empty[Math.floor(Math.random() * empty.length)];
+          handleTttMove(pick);
+        }, 380);
+      }
+    }
+
+    function finishTtt(res) {
+      tttOver = true;
+      if (res.winner === 'draw') {
+        document.getElementById('tttStatus').textContent = 'تعادل! جولة حلوة 🤝';
+      } else {
+        tttScore[res.winner]++;
+        document.getElementById('tttStatus').textContent = res.winner === 'X' ? 'ألف مبروك، كسبت! 🎉' : (tttVsAI ? 'Mate AI كسب المرة دي 🤖' : 'اللاعب O كسب! 🎉');
+        playTone(res.winner === 'X' ? 740 : 300, 0.18, 'triangle', 0.07);
+      }
+      renderTtt(res.combo);
+    }
+
+    function resetTtt() {
+      tttBoard = Array(9).fill('');
+      tttTurn = 'X';
+      tttOver = false;
+      document.getElementById('tttStatus').textContent = 'دورك: X';
+      renderTtt();
+    }
+
+    // 2. Rock Paper Scissors
+    const RPS_MAP = { rock: '✊', paper: '✋', scissors: '✌️' };
+    let rpsMe = 0, rpsAi = 0;
+
+    function playRps(choice) {
+      const keys = ['rock', 'paper', 'scissors'];
+      const ai = keys[Math.floor(Math.random() * 3)];
+      document.getElementById('rpsMeEmoji').textContent = RPS_MAP[choice];
+      document.getElementById('rpsAiEmoji').textContent = RPS_MAP[ai];
+
+      if (choice === ai) {
+        document.getElementById('rpsStatus').textContent = 'تعادل! 🤝';
+        playTone(440, 0.08, 'sine', 0.05);
+      } else if (
+        (choice === 'rock' && ai === 'scissors') ||
+        (choice === 'paper' && ai === 'rock') ||
+        (choice === 'scissors' && ai === 'paper')
+      ) {
+        rpsMe++;
+        document.getElementById('rpsStatus').textContent = 'كسبت الجولة! 🎉';
+        playTone(680, 0.12, 'sine', 0.06);
+      } else {
+        rpsAi++;
+        document.getElementById('rpsStatus').textContent = 'Mate AI كسب! جرب تاني';
+        playTone(300, 0.12, 'triangle', 0.06);
+      }
+      document.getElementById('rpsScoreMe').textContent = rpsMe;
+      document.getElementById('rpsScoreAi').textContent = rpsAi;
+    }
+
+    // 3. Memory Match
+    const MEM_EMOJIS = ['🚀','🎮','🎧','⚡','🍕','🌙'];
+    let memCards = [], memFlipped = [], memMatched = 0, memMoves = 0, memLock = false;
+
+    function initMemory() {
+      const deck = [...MEM_EMOJIS, ...MEM_EMOJIS].sort(() => Math.random() - 0.5);
+      memCards = deck.map((emoji, idx) => ({ idx, emoji, flipped: false, matched: false }));
+      memFlipped = [];
+      memMatched = 0;
+      memMoves = 0;
+      memLock = false;
+      document.getElementById('memMoves').textContent = '0';
+      document.getElementById('memStatus').textContent = 'طلّع كل الأزواج المتشابهة';
+      renderMemory();
+    }
+
+    function renderMemory() {
+      const grid = document.getElementById('memGrid');
+      grid.innerHTML = memCards.map(c => `
+        <button data-mem="${c.idx}" class="mem-card rounded-2xl border text-2xl font-bold flex items-center justify-center ${c.matched ? 'bg-emerald-500/20 border-emerald-500/50' : c.flipped ? 'bg-slate-800 border-violet-500/60' : 'bg-slate-900 border-slate-800 hover:border-slate-600'}">
+          ${c.flipped || c.matched ? c.emoji : '❓'}
+        </button>
+      `).join('');
+      grid.querySelectorAll('.mem-card').forEach(btn => {
+        btn.addEventListener('click', () => flipMem(Number(btn.dataset.mem)));
+      });
+    }
+
+    function flipMem(idx) {
+      if (memLock) return;
+      const card = memCards[idx];
+      if (!card || card.flipped || card.matched) return;
+      card.flipped = true;
+      memFlipped.push(card);
+      playTone(500, 0.05, 'sine', 0.04);
+      renderMemory();
+
+      if (memFlipped.length === 2) {
+        memMoves++;
+        document.getElementById('memMoves').textContent = memMoves;
+        const [a, b] = memFlipped;
+        if (a.emoji === b.emoji) {
+          a.matched = b.matched = true;
+          memFlipped = [];
+          memMatched++;
+          playTone(720, 0.1, 'sine', 0.06);
+          if (memMatched === MEM_EMOJIS.length) {
+            document.getElementById('memStatus').textContent = `برافو! خلّصتها في ${memMoves} حركة 🎉`;
+          }
+          renderMemory();
+        } else {
+          memLock = true;
+          setTimeout(() => {
+            a.flipped = b.flipped = false;
+            memFlipped = [];
+            memLock = false;
+            renderMemory();
+          }, 650);
+        }
+      }
+    }
+
+    // 4. Guess the Number
+    let guessSecret = Math.floor(Math.random() * 50) + 1;
+    let guessTries = 0;
+
+    function resetGuess() {
+      guessSecret = Math.floor(Math.random() * 50) + 1;
+      guessTries = 0;
+      document.getElementById('guessTries').textContent = '0';
+      document.getElementById('guessInput').value = '';
+      document.getElementById('guessHintBox').textContent = 'اخترت رقم سري جديد بين 1 و 50... جرب!';
+    }
+
+    function submitGuess() {
+      const val = Number(document.getElementById('guessInput').value);
+      const box = document.getElementById('guessHintBox');
+      if (!val || val < 1 || val > 50) {
+        box.textContent = 'اكتب رقم صحيح بين 1 و 50';
+        return;
+      }
+      guessTries++;
+      document.getElementById('guessTries').textContent = guessTries;
+      if (val === guessSecret) {
+        box.textContent = `🎉 صح! الرقم هو ${guessSecret} — جبته في ${guessTries} محاولة!`;
+        playTone(760, 0.18, 'sine', 0.07);
+      } else if (val < guessSecret) {
+        box.textContent = `الرقم السري أكبر من ${val} ⬆️`;
+        playTone(380, 0.06, 'sine', 0.04);
+      } else {
+        box.textContent = `الرقم السري أصغر من ${val} ⬇️`;
+        playTone(320, 0.06, 'sine', 0.04);
+      }
+    }
+
+    // ---------- EVENT BINDINGS ----------
+    document.getElementById('searchInput').addEventListener('input', renderChatList);
+    document.getElementById('backToListBtn').addEventListener('click', backToMobileSidebar);
+
+    document.getElementById('muteToggleBtn').addEventListener('click', (e) => {
+      soundEnabled = !soundEnabled;
+      e.currentTarget.innerHTML = `<i data-lucide="${soundEnabled ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>`;
+      lucide.createIcons();
+      showToast(soundEnabled ? 'الصوت شغال' : 'تم كتم الصوت');
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.tab;
+        if (t === 'chats' && window.innerWidth < 768) {
+          switchTab('chats');
+          backToMobileSidebar();
+        } else {
+          switchTab(t);
+        }
+      });
+    });
+
+    document.getElementById('messageForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('messageInput');
+      sendMessage(input.value);
+      input.value = '';
+    });
+
+    document.getElementById('mentionAiBtn').addEventListener('click', () => {
+      const input = document.getElementById('messageInput');
+      if (!/@ai/i.test(input.value)) {
+        input.value = '@AI ' + input.value;
+      }
+      input.focus();
+    });
+
+    document.getElementById('headerVoiceCallBtn').addEventListener('click', () => startCall('voice'));
+    document.getElementById('headerVideoCallBtn').addEventListener('click', () => startCall('video'));
+    document.getElementById('headerLocationBtn').addEventListener('click', () => {
+      const f = getChat(activeChatId);
+      switchTab('map');
+      setTimeout(() => {
+        if (f && mapInstance && friendMarkers[f.id]) {
+          mapInstance.flyTo([f.lat, f.lng], 8, { duration: 0.8 });
+          friendMarkers[f.id].openPopup();
+        }
+      }, 150);
+    });
+
+    document.getElementById('headerClearChatBtn').addEventListener('click', () => {
+      const chat = getChat(activeChatId);
+      if (!chat) return;
+      chat.messages = [];
+      selectedMsgId = null;
+      saveChatsState();
+      renderActiveChat();
+      renderChatList();
+      showToast('تم مسح المحادثة بصمت بدون أي أثر');
+    });
+
+    // Map buttons
+    document.getElementById('mapWorldResetBtn').addEventListener('click', () => {
+      if (mapInstance) mapInstance.flyTo([25, 35], 2, { duration: 0.7 });
+    });
+    document.getElementById('mapLayerToggleBtn').addEventListener('click', (e) => {
+      if (!mapInstance) return;
+      isSatellite = !isSatellite;
+      mapInstance.removeLayer(currentLayer);
+      currentLayer = L.tileLayer(isSatellite ? SAT_TILES : STREET_TILES, {
+        maxZoom: 18,
+        attribution: 'Tiles © Esri'
+      }).addTo(mapInstance);
+      e.currentTarget.querySelector('span').textContent = isSatellite ? 'شوارع' : 'قمر صناعي';
+    });
+
+    document.getElementById('mapRefreshBtn').addEventListener('click', () => {
+      chats.filter(c => !c.isAI).forEach(f => {
+        f.lat += (Math.random() - 0.5) * 0.5;
+        f.lng += (Math.random() - 0.5) * 0.5;
+      });
+      renderMapMarkers();
+      showToast('تم تحديث أماكن الصحاب');
+    });
+
+    // Call modal buttons
+    document.getElementById('callMuteBtn').addEventListener('click', () => {
+      callMuted = !callMuted;
+      if (localStream) localStream.getAudioTracks().forEach(t => t.enabled = !callMuted);
+      updateCallButtons();
+    });
+    document.getElementById('callCamBtn').addEventListener('click', () => {
+      callCamOff = !callCamOff;
+      if (localStream) localStream.getVideoTracks().forEach(t => t.enabled = !callCamOff);
+      updateCallButtons();
+    });
+    document.getElementById('callSpeakerBtn').addEventListener('click', () => {
+      callSpeaker = !callSpeaker;
+      updateCallButtons();
+    });
+    document.getElementById('callEndBtn').addEventListener('click', endCall);
+
+    // Games bindings
+    document.querySelectorAll('.game-pill').forEach(btn => {
+      btn.addEventListener('click', () => switchGame(btn.dataset.game));
+    });
+    document.getElementById('tttResetBtn').addEventListener('click', resetTtt);
+    document.getElementById('tttModeBtn').addEventListener('click', (e) => {
+      tttVsAI = !tttVsAI;
+      e.currentTarget.textContent = tttVsAI ? 'الوضع: ضد AI' : 'الوضع: لاعبين';
+      resetTtt();
+    });
+    document.querySelectorAll('.rps-choice').forEach(btn => {
+      btn.addEventListener('click', () => playRps(btn.dataset.rps));
+    });
+    document.getElementById('rpsResetBtn').addEventListener('click', () => {
+      rpsMe = rpsAi = 0;
+      document.getElementById('rpsScoreMe').textContent = '0';
+      document.getElementById('rpsScoreAi').textContent = '0';
+      document.getElementById('rpsMeEmoji').textContent = '❔';
+      document.getElementById('rpsAiEmoji').textContent = '❔';
+      document.getElementById('rpsStatus').textContent = 'اختار حركتك';
+    });
+    document.getElementById('memResetBtn').addEventListener('click', initMemory);
+    document.getElementById('guessSubmitBtn').addEventListener('click', submitGuess);
+    document.getElementById('guessInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitGuess(); });
+    document.getElementById('guessResetBtn').addEventListener('click', resetGuess);
+
+    // Handle responsive resize
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 768) {
+        document.getElementById('sidebar').classList.remove('hidden');
+        document.getElementById('mainArea').classList.remove('hidden');
+        document.getElementById('mainArea').classList.add('flex');
+      }
+      if (mapInstance && currentTab === 'map') mapInstance.invalidateSize();
+    });
+
+
+    // ---------- GOOGLE / ICLOUD AUTH ----------
+    // For live production OAuth on your own hosted domain, configure:
+    // const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+    // const APPLE_SERVICE_ID = 'com.yourapp.signin';
+    const ALLOWED_EMAIL_RE = /^[^\s@]+@(gmail\.com|googlemail\.com|icloud\.com|me\.com|mac\.com)$/i;
+    let selectedProvider = 'google';
+    let generatedOtp = null;
+    let currentUser = null;
+
+    function loadUserSession() {
+      currentUser = loadPersist('anawinta_user');
+      if (currentUser && currentUser.email && ALLOWED_EMAIL_RE.test(currentUser.email)) {
+        applyLoggedInUser(currentUser);
+      } else {
+        document.getElementById('authModal').classList.remove('hidden');
+      }
+    }
+
+    function applyLoggedInUser(user) {
+      currentUser = user;
+      USER_LOC.label = `${user.name} — القاهرة، مصر`;
+      document.getElementById('userDisplayName').textContent = user.name;
+      document.getElementById('userDisplayEmail').textContent = `${user.provider === 'icloud' ? 'iCloud' : 'Google'} • ${user.email}`;
+      document.getElementById('userBadge').classList.remove('hidden');
+      document.getElementById('authModal').classList.add('hidden');
+    }
+
+    function selectProvider(provider) {
+      selectedProvider = provider;
+      generatedOtp = null;
+      document.getElementById('authOtpWrap').classList.add('hidden');
+      document.getElementById('authOtpInput').value = '';
+      document.getElementById('authError').classList.add('hidden');
+      document.getElementById('authSubmitBtn').textContent = 'إرسال رمز التحقق';
+
+      const emailInp = document.getElementById('authEmailInput');
+      const label = document.getElementById('authEmailLabel');
+      if (provider === 'icloud') {
+        label.textContent = 'أدخل حساب iCloud الخاص بك (@icloud.com)';
+        emailInp.placeholder = 'yourname@icloud.com';
+      } else {
+        label.textContent = 'أدخل حساب Google الخاص بك (@gmail.com)';
+        emailInp.placeholder = 'yourname@gmail.com';
+      }
+      emailInp.focus();
+    }
+
+    document.getElementById('googleSignInBtn').addEventListener('click', () => selectProvider('google'));
+    document.getElementById('icloudSignInBtn').addEventListener('click', () => selectProvider('icloud'));
+
+    document.getElementById('authForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nameInput = document.getElementById('authNameInput').value.trim();
+      const email = document.getElementById('authEmailInput').value.trim().toLowerCase();
+      const errEl = document.getElementById('authError');
+
+      if (!nameInput) {
+        errEl.textContent = 'من فضلك اكتب اسمك الظاهر';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      if (!ALLOWED_EMAIL_RE.test(email)) {
+        errEl.textContent = 'مسموح فقط بحساب Google (@gmail.com) أو iCloud (@icloud.com / @me.com)';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const isGoogle = /@(gmail|googlemail)\.com$/i.test(email);
+      const provider = isGoogle ? 'google' : 'icloud';
+
+      // Step 1: Send verification code
+      if (!generatedOtp) {
+        errEl.classList.add('hidden');
+        generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
+        document.getElementById('authOtpWrap').classList.remove('hidden');
+        document.getElementById('authOtpHint').textContent = `رمز التجربة المؤقت (للمعاينة فقط): ${generatedOtp}`;
+        document.getElementById('authSubmitBtn').textContent = 'تأكيد الرمز والدخول';
+        document.getElementById('authOtpInput').focus();
+        playTone(620, 0.08, 'sine', 0.05);
+        return;
+      }
+
+      // Step 2: Verify OTP
+      const enteredOtp = document.getElementById('authOtpInput').value.trim();
+      if (enteredOtp !== generatedOtp) {
+        errEl.textContent = 'رمز التحقق غير صحيح، تأكد من الأرقام';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      const user = { name: nameInput, email, provider };
+      savePersist('anawinta_user', user);
+      generatedOtp = null;
+      applyLoggedInUser(user);
+      showToast(`تم الدخول بحساب ${provider === 'icloud' ? 'iCloud' : 'Google'} بنجاح!`);
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      removePersist('anawinta_user');
+      currentUser = null;
+      generatedOtp = null;
+      document.getElementById('userBadge').classList.add('hidden');
+      document.getElementById('authOtpWrap').classList.add('hidden');
+      document.getElementById('authOtpInput').value = '';
+      document.getElementById('authSubmitBtn').textContent = 'إرسال رمز التحقق';
+      document.getElementById('authModal').classList.remove('hidden');
+      showToast('تم تسجيل الخروج');
+    });
+
+    // ---------- FULL COLOR CONTROL ----------
+    const DEFAULT_THEME = {
+      '--bg-main': '#0b101b',
+      '--bg-surface': '#111827',
+      '--accent': '#3b82f6',
+      '--accent-2': '#8b5cf6',
+      '--bubble-me': '#2563eb',
+      '--bubble-them': '#1e293b',
+      '--text-main': '#f1f5f9'
+    };
+
+    const THEME_PRESETS = [
+      { name: 'كلاسيكي', colors: { ...DEFAULT_THEME } },
+      { name: 'محيط أزرق', colors: { '--bg-main': '#06131f', '--bg-surface': '#0a2239', '--accent': '#0ea5e9', '--accent-2': '#06b6d4', '--bubble-me': '#0284c7', '--bubble-them': '#10314f', '--text-main': '#e0f2fe' } },
+      { name: 'بنفسجي', colors: { '--bg-main': '#120a1f', '--bg-surface': '#1f1135', '--accent': '#a855f7', '--accent-2': '#ec4899', '--bubble-me': '#9333ea', '--bubble-them': '#2e1a4a', '--text-main': '#f5f3ff' } },
+      { name: 'زمردي', colors: { '--bg-main': '#061712', '--bg-surface': '#0c271f', '--accent': '#10b981', '--accent-2': '#14b8a6', '--bubble-me': '#059669', '--bubble-them': '#133a2e', '--text-main': '#ecfdf5' } },
+      { name: 'غروب', colors: { '--bg-main': '#1a0f12', '--bg-surface': '#2a161b', '--accent': '#f97316', '--accent-2': '#e11d48', '--bubble-me': '#ea580c', '--bubble-them': '#3c2027', '--text-main': '#fff7ed' } },
+      { name: 'فاتح نهاري', colors: { '--bg-main': '#f1f5f9', '--bg-surface': '#ffffff', '--accent': '#2563eb', '--accent-2': '#7c3aed', '--bubble-me': '#2563eb', '--bubble-them': '#e2e8f0', '--text-main': '#0f172a' } }
+    ];
+
+    let activeTheme = { ...DEFAULT_THEME };
+
+    function applyTheme(themeObj, save = true) {
+      activeTheme = { ...themeObj };
+      const root = document.documentElement;
+      Object.entries(activeTheme).forEach(([k, v]) => root.style.setProperty(k, v));
+      document.querySelectorAll('.theme-picker').forEach(inp => {
+        if (activeTheme[inp.dataset.var]) inp.value = activeTheme[inp.dataset.var];
+      });
+      if (save) {
+        try { localStorage.setItem('anawinta_theme', JSON.stringify(activeTheme)); } catch (e) {}
+      }
+    }
+
+    function renderThemePresets() {
+      const wrap = document.getElementById('themePresets');
+      wrap.innerHTML = THEME_PRESETS.map((p, idx) => `
+        <button type="button" data-preset="${idx}" class="preset-btn p-2 rounded-xl border border-slate-700/60 hover:border-slate-500 transition flex flex-col items-center gap-1.5 text-[11px] font-semibold">
+          <span class="flex items-center -space-x-1 space-x-reverse">
+            <span class="w-4 h-4 rounded-full border border-white/20" style="background:${p.colors['--bg-main']}"></span>
+            <span class="w-4 h-4 rounded-full border border-white/20" style="background:${p.colors['--accent']}"></span>
+            <span class="w-4 h-4 rounded-full border border-white/20" style="background:${p.colors['--accent-2']}"></span>
+          </span>
+          <span>${p.name}</span>
+        </button>
+      `).join('');
+      wrap.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyTheme(THEME_PRESETS[Number(btn.dataset.preset)].colors, true));
+      });
+    }
+
+    document.querySelectorAll('.theme-picker').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        applyTheme({ ...activeTheme, [e.target.dataset.var]: e.target.value }, true);
+      });
+    });
+
+    document.getElementById('openThemeBtn').addEventListener('click', () => {
+      renderThemePresets();
+      applyTheme(activeTheme, false);
+      document.getElementById('themeModal').classList.remove('hidden');
+      lucide.createIcons();
+    });
+    document.getElementById('closeThemeBtn').addEventListener('click', () => {
+      document.getElementById('themeModal').classList.add('hidden');
+    });
+    document.getElementById('doneThemeBtn').addEventListener('click', () => {
+      document.getElementById('themeModal').classList.add('hidden');
+      showToast('تم حفظ ألوان التطبيق!');
+    });
+    document.getElementById('resetThemeBtn').addEventListener('click', () => {
+      applyTheme(DEFAULT_THEME, true);
+      showToast('تمت استعادة الألوان الافتراضية');
+    });
+
+    function loadSavedTheme() {
+      try {
+        const raw = localStorage.getItem('anawinta_theme');
+        if (raw) activeTheme = { ...DEFAULT_THEME, ...JSON.parse(raw) };
+      } catch (e) {}
+      applyTheme(activeTheme, false);
+    }
+
+
+    // ---------- OPTIONAL LIVE GEMINI API INTEGRATION ----------
+    function getGeminiKey() {
+      const saved = loadPersist('anawinta_gemini_key');
+      return (saved && typeof saved === 'string') ? saved.trim() : '';
+    }
+
+    // Multi-Source Live Search: Wikidata (exact dates/facts) + Wikipedia (AR/EN) + DuckDuckGo Instant Answer
+    function normalizeAr(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/[\u064B-\u065F]/g, '')
+        .trim();
+    }
+
+    function stripEmojisAndNoise(str) {
+      return String(str || '')
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
+        .replace(/[؟?!.,:؛"«»()\-_+=/*\\]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function fixCommonTypos(str) {
+      let t = stripEmojisAndNoise(str);
+      const typoMap = [
+        [/(^|\s)(اخته|اختره|اختراع|أخترع|اختر|احترع)(?=\s|$)/gi, '$1اخترع'],
+        [/(^|\s)(اختراعت|اختراعات|اختراعه|اختراعاتو)(?=\s|$)/gi, '$1اختراعاته'],
+        [/(^|\s)(اكتش|اكتشه|أكتشف)(?=\s|$)/gi, '$1اكتشف'],
+        [/(^|\s)(الراديوا|راديوا|راديو)(?=\s|$)/gi, '$1الراديو'],
+        [/(^|\s)(تسله|تسلام|تيلا|تسلا)(?=\s|$)/gi, '$1تسلا'],
+        [/(^|\s)(انشتاين|اينشتاين|أينشتاين|انشتين)(?=\s|$)/gi, '$1أينشتاين'],
+        [/(^|\s)(نيوتن|نوتن)(?=\s|$)/gi, '$1نيوتن'],
+        [/(^|\s)(ماتى|امتي|امتى|متي|إمتي|متى)(?=\s|$)/gi, '$1متى'],
+        [/(^|\s)(مان|مكان)(?=\s|$)/gi, '$1مكان'],
+        [/(^|\s)(توفي|توفى|توفا|مات)(?=\s|$)/gi, '$1توفي']
+      ];
+      for (const [re, rep] of typoMap) t = t.replace(re, rep);
+      return t.replace(/\s+/g, ' ').trim();
+    }
+
+    function cleanSearchQuery(rawQuery) {
+      let q = fixCommonTypos(rawQuery.replace(/@ai/ig, ''));
+      const stopWords = [
+        'ابحث عن', 'ابحث', 'دور على', 'دوّر على', 'بحث عن', 'تاريخ ميلاد', 'تاريخ وفاه', 'تاريخ وفاة',
+        'امتى اتولد', 'إمتى اتولد', 'متى ولد', 'متي ولد', 'متى ولدت', 'متي ولدت', 'متى توفي', 'متي توفي',
+        'متى مات', 'متي مات', 'أين ولد', 'اين ولد', 'اين تقع', 'أين تقع', 'اين يقع', 'أين يقع',
+        'من هو', 'من هي', 'ما هو', 'ما هي', 'ايه هو', 'إيه هو', 'ايه هي', 'إيه هي',
+        'يعني ايه', 'يعني إيه', 'عرفني على', 'قولي عن', 'معلومات عن', 'نبذة عن', 'نبذه عن',
+        'search for', 'what is', 'who is', 'when was', 'born', 'where is', 'how does', 'why is',
+        'متى', 'متي', 'امتى', 'إمتى', 'اين', 'أين', 'فين', 'كيف', 'ازاي', 'إزاي', 'لماذا', 'ليه',
+        'من', 'ما', 'هل', 'كام', 'كم', 'ولد', 'ولدت', 'اتولد', 'اتولدت', 'توفي', 'توفيت', 'مات', 'ماتت',
+        'تقع', 'يقع', 'يكون', 'تكون', 'عن', 'في', 'هو', 'هي'
+      ];
+      stopWords.sort((a, b) => b.length - a.length);
+      for (const sw of stopWords) {
+        const re = new RegExp('(^|\\s)(?:و|ف)?' + sw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)', 'gi');
+        q = q.replace(re, ' ');
+      }
+      q = q.replace(/\s+(?:و)?(?:ما|ايه|إيه)?\s*(?:ال)?(?:قانون|نظريه|نظرية|قاعده|قاعدة).*$/i, ' ');
+      q = q.replace(/(^|\s)(?:و|او|أو|ثم|فى|في|من|الى|إلى|الذي|التي|به|بها)(?=\s|$)/gi, ' ');
+      return q.replace(/\s+/g, ' ').trim();
+    }
+
+    function formatWikidataDate(timeStr) {
+      // "+1856-07-10T00:00:00Z" -> "10 يوليو 1856"
+      const m = String(timeStr || '').match(/([+-]?\d+)-(\d{2})-(\d{2})/);
+      if (!m) return '';
+      const year = m[1].startsWith('-') ? `${Math.abs(parseInt(m[1], 10))} ق.م` : String(parseInt(m[1], 10));
+      const month = parseInt(m[2], 10);
+      const day = parseInt(m[3], 10);
+      const monthsAr = ['', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+      if (month === 0) return year;
+      if (day === 0) return `${monthsAr[month] || month} ${year}`;
+      return `${day} ${monthsAr[month] || month} ${year}`;
+    }
+
+    // Source 1: Wikidata (structured exact birth/death dates + description)
+    async function fetchWikidataFacts(cleaned) {
+      try {
+        const url = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(cleaned)}&language=ar&uselang=ar&limit=1&format=json&origin=*`;
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const hit = data?.search?.[0];
+        if (!hit || !hit.id) return null;
+
+        const entUrl = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${hit.id}&props=claims|labels|descriptions&languages=ar|en&format=json&origin=*`;
+        const eRes = await fetch(entUrl);
+        if (!eRes.ok) return null;
+        const eData = await eRes.json();
+        const ent = eData?.entities?.[hit.id];
+        if (!ent) return null;
+
+        const birthTime = ent.claims?.P569?.[0]?.mainsnak?.datavalue?.value?.time;
+        const deathTime = ent.claims?.P570?.[0]?.mainsnak?.datavalue?.value?.time;
+        const birthStr = birthTime ? formatWikidataDate(birthTime) : '';
+        const deathStr = deathTime ? formatWikidataDate(deathTime) : '';
+        const label = ent.labels?.ar?.value || ent.labels?.en?.value || hit.label || cleaned;
+        const desc = ent.descriptions?.ar?.value || ent.descriptions?.en?.value || '';
+
+        if (!birthStr && !deathStr && !desc) return null;
+        return { label, desc, birthStr, deathStr };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // Source 2: Wikipedia (AR / EN) with strict title relevance scoring
+    async function fetchWikipediaSummary(cleaned, wantsList) {
+      const normQuery = normalizeAr(cleaned);
+      const qTokens = normQuery.split(/\s+/).filter(t => t.length >= 2);
+      for (const lang of ['ar', 'en']) {
+        try {
+          const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleaned)}&srlimit=5&utf8=1&format=json&origin=*`;
+          const sRes = await fetch(searchUrl);
+          if (!sRes.ok) continue;
+          const sData = await sRes.json();
+          const results = sData?.query?.search || [];
+          if (!results.length) continue;
+
+          let best = null;
+          let bestScore = -1;
+          for (const item of results) {
+            const titleNorm = normalizeAr(item.title);
+            if (!wantsList && (titleNorm.startsWith('قائمه ') || titleNorm.startsWith('list of '))) continue;
+            let score = 0;
+            if (titleNorm === normQuery) score += 100;
+            else if (titleNorm.includes(normQuery)) score += 60;
+            else if (normQuery.includes(titleNorm) && titleNorm.length >= 3) score += 45;
+            let matched = 0;
+            for (const tok of qTokens) { if (titleNorm.includes(tok)) matched++; }
+            if (matched === 0 && !titleNorm.includes(normQuery)) continue;
+            score += matched * 15;
+            if (score > bestScore) { bestScore = score; best = item; }
+          }
+          if (!best || bestScore <= 0) continue;
+
+          const sumUrl = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(best.title.replace(/ /g, '_'))}`;
+          const pRes = await fetch(sumUrl);
+          if (!pRes.ok) continue;
+          const pData = await pRes.json();
+          if (pData && pData.extract) {
+            const extract = pData.extract.trim();
+            return {
+              title: pData.title,
+              extract: extract.length > 520 ? extract.slice(0, 520).trim() + '...' : extract,
+              source: lang === 'ar' ? 'ويكيبيديا العربية' : 'Wikipedia (EN)'
+            };
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    // Source 3: DuckDuckGo Instant Answer API
+    async function fetchDuckDuckGo(cleaned) {
+      try {
+        const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(cleaned)}&format=json&no_html=1&skip_disambig=1`;
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const text = data.AbstractText || data.Answer || '';
+        if (text && text.length > 15) {
+          return { title: data.Heading || cleaned, extract: text, source: 'DuckDuckGo' };
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function resolveFollowUpQuery(rawQuery) {
+      const q = fixCommonTypos(rawQuery.replace(/@ai/ig, '').trim());
+      // Explicit "من هو X" always names a fresh subject — never rewrite it as a follow-up!
+      if (/^(من هو|من هي|مين هو|مين هي|متى ولد|متي ولد|كيف مات)/.test(q) && q.split(/\s+/).length >= 3) {
+        return { query: rawQuery, isFollowUp: false, topicLabel: '' };
+      }
+      if (!aiLastEntity) return { query: rawQuery, isFollowUp: false, topicLabel: '' };
+
+      // General Arabic possessive pronoun follow-up detector (أفكاره، فلسفته، نظرياته، اختراعاته، تعاليمه، أعماله...)
+      const ignoreEndWithH = /^(ايه|إيه|فيه|عليه|منه|له|معه|عنه|ليه|هذه|كلها|فيها|عليها|منها|لها|معها|عنها|النهارده|كده|ده|السنه|الفكره|الحاجه|الطريقه|امتى|اسمه|اسمها)$/;
+      if (/(اكتشفه|اكتشفها|اخترعه|اخترعها|وضعه|وضعها|صاغه|صاغها|ابتكره|ابتكرها)/.test(q) && /قانون/.test(q)) {
+        return { query: `قانون ${aiLastEntity}`, isFollowUp: true, topicLabel: 'قانون' };
+      }
+      if (/(اكتشفه|اكتشفها|اخترعه|اخترعها|ابتكره|ابتكرها)/.test(q) && /نظري/.test(q)) {
+        return { query: `نظرية ${aiLastEntity}`, isFollowUp: true, topicLabel: 'نظرية' };
+      }
+      const words = q.split(/\s+/).filter(Boolean);
+      if (words.length <= 7) {
+        const possWord = words.find(w => w.length >= 4 && /(ه|ها)$/.test(w) && !ignoreEndWithH.test(normalizeAr(w)));
+        if (possWord) {
+          const cleanNoun = possWord.replace(/(ها|ه)$/, '').trim();
+          if (cleanNoun.length >= 2) {
+            return { query: `${cleanNoun} ${aiLastEntity}`, isFollowUp: true, topicLabel: cleanNoun };
+          }
+        }
+      }
+      return { query: rawQuery, isFollowUp: false, topicLabel: '' };
+    }
+
+    // Smart Yes/No ("هل") fact-checker with emoji stripping, typo tolerance & progressive fallback retries
+    async function verifyHalQuestion(rawQuery) {
+      const q = fixCommonTypos(rawQuery.replace(/@ai/ig, ''));
+      if (!/^هل\s+/i.test(q)) return null;
+
+      let body = q.replace(/^هل\s+/i, '').trim();
+      let subject = '';
+      if (/^(هو|هي|كان|كانت)\b/i.test(body) && aiLastEntity) {
+        subject = aiLastEntity;
+        body = body.replace(/^(هو|هي|كان|كانت)\s+(?:اللي|من|الذي|التي)?\s*/i, '').trim();
+      }
+
+      const cleanedTopic = cleanSearchQuery(body.replace(/^(من|اللي|الذي|التي|اخترع|اكتشف|أسس|اسس|فاز|كتب|ألف|الف|صنع|عمل)\s+/i, ''));
+      const topicWords = cleanedTopic.split(/\s+/).filter(w => w.length >= 2);
+      const lastKeyNoun = topicWords.length ? topicWords[topicWords.length - 1] : '';
+
+      // Progressive search queries: exact -> subject + key noun (ignores typos!) -> key noun alone
+      const attempts = [];
+      if (subject && cleanedTopic) attempts.push(`${subject} ${cleanedTopic}`);
+      if (subject && lastKeyNoun && lastKeyNoun !== cleanedTopic) attempts.push(`${subject} ${lastKeyNoun}`);
+      if (!subject && body) attempts.push(body);
+      if (cleanedTopic) attempts.push(cleanedTopic);
+
+      for (const searchTerm of attempts) {
+        for (const lang of ['ar', 'en']) {
+          try {
+            const url = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchTerm)}&srlimit=3&utf8=1&format=json&origin=*`;
+            const res = await fetch(url);
+            if (!res.ok) continue;
+            const data = await res.json();
+            const hits = data?.query?.search || [];
+            if (!hits.length) continue;
+
+            const normSubj = normalizeAr(subject);
+            const normTopic = normalizeAr(lastKeyNoun || cleanedTopic);
+            let best = hits[0];
+            for (const h of hits) {
+              const plain = normalizeAr(h.title + ' ' + h.snippet.replace(/<[^>]+>/g, ''));
+              if (normSubj && plain.includes(normSubj.split(' ')[0]) && normTopic && plain.includes(normTopic)) {
+                best = h;
+                break;
+              }
+            }
+            const cleanSnippet = best.snippet.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
+            const srcLabel = lang === 'ar' ? 'ويكيبيديا العربية' : 'Wikipedia (EN)';
+            if (subject) {
+              return `فهمت قصدك يا صاحبي عن **${subject}** و**${lastKeyNoun || cleanedTopic || body}** 🔍:\n\nمن مقاله بعنوان **${best.title}**:\n«${cleanSnippet}...»\n\n📚 المصدر: ${srcLabel}`;
+            }
+            return `بخصوص سؤالك: **${q}**؟ 🔍\n\nأقرب معلومة مراجَعة من **${best.title}**:\n«${cleanSnippet}...»\n\n📚 المصدر: ${srcLabel}`;
+          } catch (e) {}
+        }
+      }
+      return null;
+    }
+
+    async function searchWikipediaLive(rawQuery) {
+      if (/^\s*هل\s+/i.test(rawQuery.replace(/@ai/ig, ''))) {
+        const halReply = await verifyHalQuestion(rawQuery);
+        if (halReply) return halReply;
+      }
+      const resolved = resolveFollowUpQuery(rawQuery);
+      const effectiveQuery = resolved.query;
+      let cleaned = cleanSearchQuery(effectiveQuery);
+      // If user asked a short subjectless follow-up like "كيف مات" / "متى ولد" / "أين دفن", attach last discussed entity automatically!
+      if ((!cleaned || cleaned.length < 2) && aiLastEntity) {
+        cleaned = aiLastEntity;
+      }
+      if (!cleaned || cleaned.length < 2) return null;
+      const wantsList = /قائم[ةه]|ليست|list|اختراعات|أعمال|اعمال|مؤلفات|كتب|أفلام|إنجازات|انجازات|اكتشافات/i.test(effectiveQuery);
+
+      const asksCauseOfDeath = /(كيف|ازاي|إزاي|لماذا|ليه|سبب)\s+(مات|توفي|وفاة|وفاه|موت)/i.test(rawQuery);
+      // Query Wikidata + Wikipedia in parallel for faster, verified cross-checked results!
+      const [wd, wiki] = await Promise.all([
+        fetchWikidataFacts(cleaned),
+        fetchWikipediaSummary(cleaned, wantsList)
+      ]);
+
+      let deathDetail = '';
+      if (asksCauseOfDeath) {
+        try {
+          const dUrl = `https://ar.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleaned + ' وفاة سبب')}&srlimit=2&utf8=1&format=json&origin=*`;
+          const dr = await fetch(dUrl);
+          if (dr.ok) {
+            const dd = await dr.json();
+            const dhit = dd?.query?.search?.[0];
+            if (dhit && dhit.snippet) {
+              deathDetail = dhit.snippet.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
+            }
+          }
+        } catch (e) {}
+      }
+
+      const sources = [];
+      const parts = [];
+      const title = wiki?.title || wd?.label || cleaned;
+
+      if (wd && (wd.birthStr || wd.deathStr)) {
+        sources.push('Wikidata');
+        let lines = [];
+        if (wd.birthStr) lines.push(`• **تاريخ الميلاد:** ${wd.birthStr}`);
+        if (wd.deathStr) lines.push(`• **تاريخ الوفاة:** ${wd.deathStr}`);
+        parts.push(lines.join('\n'));
+      }
+
+      const asksWho = /(من هو|من هي|مين هو|مين هي|نبذ[ةه]|سير[ةه]|عرفني)/i.test(rawQuery);
+      const asksGravityLaw = /جاذبي|الجذب العام/i.test(rawQuery);
+      const asksPythagorasLaw = /ضلع المثلث|مثلث مجهول|الوتر|نظري[ةه] فيثاغورس/i.test(rawQuery);
+
+      if (wiki) {
+        sources.push(wiki.source);
+        if (asksWho || !deathDetail) {
+          parts.push(`**نبذة عنه:** ${wiki.extract}`);
+        }
+      } else if (wd && wd.desc && sources.length === 0) {
+        sources.push('Wikidata');
+        parts.push(wd.desc);
+      }
+      if (deathDetail) {
+        parts.push(`**تفاصيل الوفاة:** «${deathDetail}...»`);
+      }
+      if (asksGravityLaw) {
+        parts.push(`**قانون الجذب العام لنيوتن** 🍎:\n**F = G × (m₁ × m₂) / r²**\n(حيث G = **6.674 × 10⁻¹¹** نيوتن·م²/كجم²، وm₁ وm₂ كتلتا الجسمين، وr المسافة بينهما).`);
+      }
+      if (asksPythagorasLaw) {
+        parts.push(`**نظرية فيثاغورس** 📐:\n**c² = a² + b²**\n(الوتر **c = √(a² + b²)**، وضلع قائم **a = √(c² - b²)**).`);
+      }
+
+      // Fallback to DuckDuckGo Instant Answer if both returned nothing
+      if (!parts.length) {
+        const ddg = await fetchDuckDuckGo(cleaned);
+        if (ddg) {
+          sources.push(ddg.source);
+          parts.push(ddg.extract);
+        }
+      }
+
+      if (!parts.length) {
+        // If follow-up topic page wasn't found directly, fetch main entity's longer Wikipedia summary instead!
+        if (resolved.isFollowUp && aiLastEntity) {
+          // Search article snippets directly for entity + follow-up noun (e.g. "فيثاغورس أفكار" / "فيثاغورس فلسفة")
+          for (const lang of ['ar', 'en']) {
+            try {
+              const sUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(aiLastEntity + ' ' + resolved.topicLabel)}&srlimit=2&utf8=1&format=json&origin=*`;
+              const sr = await fetch(sUrl);
+              if (!sr.ok) continue;
+              const sd = await sr.json();
+              const hit = sd?.query?.search?.[0];
+              if (hit && hit.snippet) {
+                const snip = hit.snippet.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
+                const srcLabel = lang === 'ar' ? 'ويكيبيديا العربية' : 'Wikipedia (EN)';
+                return `بخصوص **${resolved.topicLabel} ${aiLastEntity}** 🌐:\n\nمن مقاله **${hit.title}**:\n«${snip}...»\n\n📚 المصدر: ${srcLabel}`;
+              }
+            } catch (e) {}
+          }
+          const entWiki = await fetchWikipediaSummary(aiLastEntity, true);
+          if (entWiki) {
+            return `بخصوص **${resolved.topicLabel} ${aiLastEntity}** 🌐:\n\n${entWiki.extract}\n\n📚 المصدر: ${entWiki.source}`;
+          }
+        }
+        return null;
+      }
+      if (!resolved.isFollowUp && title && !/^قائم[ةه]|^list of/i.test(title)) {
+        aiLastEntity = title;
+      }
+      return `نتيجة بحث من مصادر متعددة عن **${title}** 🌐:\n\n${parts.join('\n\n')}\n\n📚 المصادر: ${sources.join(' • ')}`;
+    }
+
+    const APP_SYSTEM_CONTEXT = `أنت Mate AI المساعد الذكي داخل تطبيق محادثات عربي اسمه «أنا وانت».
+تفاصيل التطبيق اللي لازم تعرفها وتجاوب بيها:
+- المحادثات: شات مع الأصدقاء اللي بيتم إضافتهم ومحادثة معك (أو بكتابة @AI جوه أي شات).
+- مسح الرسائل بصمت: حذف أي رسالة أو المحادثة كلها بدون إظهار عبارة "تم حذف هذه الرسالة".
+- خريطة العالم كله: تعرض أماكن الأصدقاء المضافين حول العالم مع عرض شوارع أو قمر صناعي وأزرار اتصال ومحادثة.
+- الألعاب: إكس أو، حجر ورقة مقص، لعبة الذاكرة، خمّن الرقم.
+- المكالمات: مكالمات صوتية ومكالمات فيديو.
+- التحكم الكامل في الألوان: 6 قوالب جاهزة وتخصيص كل لون يدوياً.
+- تسجيل الدخول بحساب Google أو iCloud مع ذاكرة دائمة تحفظ الجلسة والمحادثات والألوان.
+- لديك معرفة علمية عميقة (فيزياء، كيمياء، أحياء، فلك، رياضيات، وقوانين عامة).
+أجب باللهجة المصرية اللطيفة والواضحة وبشكل ذكي ومفصل:`;
+
+    async function respondWithMateAI(chat, userText) {
+      const apiKey = getGeminiKey();
+      const prompt = userText.replace(/@ai/ig, '').trim();
+      const isBioOrFactQuestion = /(من هو|من هي|مين هو|مين هي|كيف مات|ازاي مات|إزاي مات|سبب وفا[ةه]|سبب موت|مت[ىي] ولد|مت[ىي] توف|مت[ىي] مات|امت[ىي] اتولد|أين مات|اين مات|أين دفن|اين دفن|تاريخ ميلاد|تاريخ وفا[ةه]|سير[ةه]|حيا[ةه]|نبذ[ةه] عن|أين ولد|اين ولد|اكتشفه|اخترعه|الذي اكتشف|who is|when was|how did .* die)/i.test(prompt) || /(^|\s)(مات|توفي|توفيت|وفاة|وفاه|ولد|ولدت|اتولد|اتولدت|دفن|تزوج|عاش)(\s|$)/.test(prompt);
+      const forceWebSearch = /^(ابحث|دور على|دوّر على|بحث عن|search)/i.test(prompt) || isBioOrFactQuestion;
+      let replyText = '';
+
+      // 1) If user connected their Gemini API key, use Gemini FIRST
+      if (apiKey && prompt) {
+        try {
+          const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(apiKey);
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                role: 'user',
+                parts: [{ text: APP_SYSTEM_CONTEXT + '\n' + prompt }]
+              }]
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          }
+        } catch (err) {
+          replyText = '';
+        }
+      }
+
+      // 2) Explicit live search command goes straight to Wikipedia API
+      if (!replyText && forceWebSearch) {
+        showTyping('Mate AI بيبحث في عدة مصادر');
+        replyText = await searchWikipediaLive(prompt);
+      }
+
+      // 3) Check local smart brain (app guide, science, math solver, laws, custom learned memory)
+      if (!replyText) {
+        const localReply = generateAiReply(userText);
+        const isGenericFallback = localReply.includes('ما لقتش نتيجة دقيقة كفاية عن');
+        if (!isGenericFallback) {
+          await new Promise(r => setTimeout(r, 380));
+          replyText = localReply;
+        } else {
+          // 4) Auto live self-search on Wikipedia for ANY unknown question!
+          showTyping('Mate AI بيراجع أكتر من مصدر');
+          const wikiReply = await searchWikipediaLive(prompt);
+          replyText = wikiReply || localReply;
+        }
+      }
+
+      hideTyping();
+      chat.messages.push({
+        id: 'm-ai-' + Date.now(),
+        sender: 'ai',
+        text: replyText,
+        time: nowTimeStr()
+      });
+      playTone(680, 0.07, 'sine', 0.05);
+      saveChatsState();
+      if (activeChatId === chat.id) renderActiveChat();
+      renderChatList();
+    }
+
+    function updateAiKeyModalStatus() {
+      const key = getGeminiKey();
+      const st = document.getElementById('aiKeyStatusText');
+      if (key) {
+        st.textContent = 'الحالة: متصل بمفتاح Gemini API محفوظ ✅';
+        st.className = 'text-[11px] text-emerald-400 mb-3';
+      } else {
+        st.textContent = 'الحالة: شغّال بالذكاء المحلي المطوّر (بدون مفتاح خارجي)';
+        st.className = 'text-[11px] text-slate-400 mb-3';
+      }
+    }
+
+    document.getElementById('headerAiKeyBtn').addEventListener('click', () => {
+      document.getElementById('geminiApiKeyInput').value = getGeminiKey();
+      updateAiKeyModalStatus();
+      document.getElementById('aiKeyModal').classList.remove('hidden');
+      lucide.createIcons();
+    });
+    document.getElementById('closeAiKeyBtn').addEventListener('click', () => {
+      document.getElementById('aiKeyModal').classList.add('hidden');
+    });
+    document.getElementById('saveAiKeyBtn').addEventListener('click', () => {
+      const val = document.getElementById('geminiApiKeyInput').value.trim();
+      if (!val) {
+        removePersist('anawinta_gemini_key');
+        showToast('تم الرجوع للذكاء المحلي');
+      } else {
+        savePersist('anawinta_gemini_key', val);
+        showToast('تم حفظ مفتاح Gemini بنجاح!');
+      }
+      updateAiKeyModalStatus();
+      document.getElementById('aiKeyModal').classList.add('hidden');
+    });
+    document.getElementById('clearAiKeyBtn').addEventListener('click', () => {
+      removePersist('anawinta_gemini_key');
+      document.getElementById('geminiApiKeyInput').value = '';
+      updateAiKeyModalStatus();
+      showToast('تمت إزالة المفتاح');
+    });
+
+
+    // ---------- ADD REAL FRIEND ----------
+    const CITY_COORDS = {
+      cairo: { area: 'القاهرة، مصر', lat: 30.04442, lng: 31.23571 },
+      dubai: { area: 'دبي، الإمارات', lat: 25.265347, lng: 55.292491 },
+      london: { area: 'لندن، بريطانيا', lat: 51.50853, lng: -0.12574 },
+      tokyo: { area: 'طوكيو، اليابان', lat: 35.6895, lng: 139.69171 }
+    };
+    const FRIEND_GRADS = ['from-sky-500 to-blue-600', 'from-pink-500 to-rose-600', 'from-emerald-500 to-teal-600', 'from-amber-500 to-orange-600', 'from-violet-500 to-purple-600'];
+
+    document.getElementById('openAddFriendBtn').addEventListener('click', () => {
+      document.getElementById('addFriendModal').classList.remove('hidden');
+      lucide.createIcons();
+      document.getElementById('friendNameInput').focus();
+    });
+    document.getElementById('closeAddFriendBtn').addEventListener('click', () => {
+      document.getElementById('addFriendModal').classList.add('hidden');
+    });
+    document.getElementById('addFriendForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('friendNameInput').value.trim();
+      const email = document.getElementById('friendEmailInput').value.trim();
+      const cityKey = document.getElementById('friendCitySelect').value;
+      if (!name) return;
+      const city = CITY_COORDS[cityKey] || CITY_COORDS.cairo;
+      const newFriend = {
+        id: 'friend-' + Date.now(),
+        name,
+        email,
+        isAI: false,
+        avatar: name.charAt(0),
+        gradient: FRIEND_GRADS[chats.length % FRIEND_GRADS.length],
+        status: `في ${city.area}`,
+        online: true,
+        area: city.area,
+        lat: city.lat + (Math.random() - 0.5) * 0.25,
+        lng: city.lng + (Math.random() - 0.5) * 0.25,
+        messages: [],
+        replies: ['تمام وصلتني رسالتك! (النسخة دي محلية — للربط المباشر بين الموبايلات هتحتاج Firebase).']
+      };
+      chats.push(newFriend);
+      saveChatsState();
+      renderChatList();
+      if (mapInstance) {
+        renderMapMarkers();
+        renderMapFriendsStrip();
+      }
+      document.getElementById('friendNameInput').value = '';
+      document.getElementById('friendEmailInput').value = '';
+      document.getElementById('addFriendModal').classList.add('hidden');
+      activeChatId = newFriend.id;
+      switchTab('chats');
+      openMobileMain();
+      renderActiveChat();
+      renderChatList();
+      showToast(`تمت إضافة ${name}!`);
+    });
+
+    // ---------- INIT ----------
+    window.addEventListener('load', () => {
+      loadChatsState();
+      renderChatList();
+      renderActiveChat();
+      resetTtt();
+      initMemory();
+      loadSavedTheme();
+      loadUserSession();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
